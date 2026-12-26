@@ -1,0 +1,1459 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>FreshMarket #1 — Mini-ERP & POS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script>
+    (function setupInlineManifest() {
+      const svgIcon = encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="40" fill="#0f172a"/><rect x="34" y="46" width="124" height="100" rx="16" fill="#10b981"/><path d="M58 76h76M58 102h52M58 124h34" stroke="#ffffff" stroke-width="10" stroke-linecap="round"/></svg>`
+      );
+      const iconUrl = `data:image/svg+xml,${svgIcon}`;
+      const iconLink = document.createElement('link');
+      iconLink.rel = 'icon';
+      iconLink.href = iconUrl;
+      document.head.appendChild(iconLink);
+
+      const appleLink = document.createElement('link');
+      appleLink.rel = 'apple-touch-icon';
+      appleLink.href = iconUrl;
+      document.head.appendChild(appleLink);
+
+      const manifest = {
+        name: 'FreshMarket #1',
+        short_name: 'FreshMarket',
+        start_url: './',
+        display: 'standalone',
+        background_color: '#f1f5f9',
+        theme_color: '#0f172a',
+        icons: [{ src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' }]
+      };
+      const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+      const manifestLink = document.createElement('link');
+      manifestLink.rel = 'manifest';
+      manifestLink.href = URL.createObjectURL(blob);
+      document.head.appendChild(manifestLink);
+    })();
+  </script>
+</head>
+<body class="bg-slate-100">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef, useMemo } = React;
+
+    const makeIcon = (dList) => ({ className = 'w-4 h-4' }) => (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+        {dList.map((d, i) => <path key={i} d={d} />)}
+      </svg>
+    );
+
+    const ScanBarcode = makeIcon(['M3 7V5a2 2 0 0 1 2-2h2', 'M17 3h2a2 2 0 0 1 2 2v2', 'M21 17v2a2 2 0 0 1-2 2h-2', 'M7 21H5a2 2 0 0 1-2-2v-2', 'M7 8v8', 'M10.5 8v8', 'M14 8v8', 'M17 8v8']);
+    const Package = makeIcon(['m7.5 4.27 9 5.15', 'M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z', 'm3.3 7 8.7 5 8.7-5', 'M12 22V12']);
+    const Wifi = makeIcon(['M5 12.55a11 11 0 0 1 14.08 0', 'M1.42 9a16 16 0 0 1 21.16 0', 'M8.53 16.11a6 6 0 0 1 6.95 0', 'M12 20h.01']);
+    const WifiOff = makeIcon(['m2 2 20 20', 'M8.5 16.5a5 5 0 0 1 7 0', 'M2 8.82a15 15 0 0 1 4.17-2.65', 'M10.66 5c4.01-.36 8.14.9 11.34 3.76', 'M16.85 11.25a10 10 0 0 1 2.22 1.68', 'M5 13a10 10 0 0 1 5.24-2.76', 'M12 20h.01']);
+    const Volume2 = makeIcon(['M11 5 6 9H2v6h4l5 4V5Z', 'M15.54 8.46a5 5 0 0 1 0 7.07', 'M19.07 4.93a10 10 0 0 1 0 14.14']);
+    const VolumeX = makeIcon(['M11 5 6 9H2v6h4l5 4V5Z', 'm22 9-6 6', 'm16 9 6 6']);
+    const Plus = makeIcon(['M12 5v14', 'M5 12h14']);
+    const Minus = makeIcon(['M5 12h14']);
+    const Search = makeIcon(['m21 21-4.3-4.3', 'M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z']);
+    const CheckCircle2 = makeIcon(['M22 11.08V12a10 10 0 1 1-5.93-9.14', 'm9 11 3 3L22 4']);
+    const AlertTriangle = makeIcon(['m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z', 'M12 9v4', 'M12 17h.01']);
+    const RefreshCw = makeIcon(['M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8', 'M21 3v5h-5', 'M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16', 'M8 16H3v5']);
+    const Scale = makeIcon(['m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z', 'm2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z', 'M7 21h10', 'M12 3v18', 'M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2']);
+    const X = makeIcon(['M18 6 6 18', 'm6 6 12 12']);
+    const FileCheck = makeIcon(['M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2Z', 'M14 2v6h6', 'm9 15 2 2 4-4']);
+    const ArrowUpRight = makeIcon(['M7 17 17 7', 'M7 7h10v10']);
+    const ShoppingCart = makeIcon(['M6 6h15l-1.5 9h-12z', 'M6 6 5 3H2', 'M9 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z', 'M18 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z']);
+    const BarChart3 = makeIcon(['M3 3v18h18', 'M18 17V9', 'M13 17V5', 'M8 17v-3']);
+    const CreditCard = makeIcon(['M2 5h20v14H2z', 'M2 10h20']);
+    const Banknote = makeIcon(['M2 6h20v12H2z', 'M12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z']);
+    const BookOpen = makeIcon(['M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z', 'M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z']);
+    const ShieldCheck = makeIcon(['M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10', 'm9 12 2 2 4-4']);
+    const UserCheck = makeIcon(['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', 'M9 7a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z', 'm16 11 2 2 4-4']);
+    const LogOut = makeIcon(['M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4', 'm16 17 5-5-5-5', 'M21 12H9']);
+    const ArrowDownToLine = makeIcon(['M12 3v12', 'm7 10 5 5 5-5', 'M5 21h14']);
+    const Phone = makeIcon(['M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.58 2.81.7A2 2 0 0 1 22 16.92Z']);
+    const Layers = makeIcon(['m12 2 10 6-10 6L2 8l10-6Z', 'm2 17 10 6 10-6', 'm2 12 10 6 10-6']);
+    const Send = makeIcon(['m22 2-7 20-4-9-9-4Z', 'M22 2 11 13']);
+    const Receipt = makeIcon(['M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z', 'M8 7h8', 'M8 11h8', 'M8 15h5']);
+    const MapPin = makeIcon(['M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z', 'M12 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z']);
+    const FileText = makeIcon(['M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2Z', 'M8 13h8', 'M8 17h5']);
+    const Lock = makeIcon(['M19 11H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2Z', 'M7 11V7a5 5 0 0 1 10 0v4']);
+    const Languages = makeIcon(['m5 8 6 6', 'm4 14 6-6 2-3', 'M2 5h12', 'M7 2h1', 'm22 22-5-10-5 10', 'M14 18h6']);
+    const Flame = makeIcon(['M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5Z']);
+    const Settings = makeIcon(['M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z', 'M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z']);
+    const History = makeIcon(['M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8', 'M3 3v5h5', 'M12 7v5l4 2']);
+    const Trash2 = makeIcon(['M3 6h18', 'M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6', 'M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2', 'M10 11v6', 'M14 11v6']);
+    const Edit3 = makeIcon(['M12 20h9', 'M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z']);
+    const Download = makeIcon(['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'm7 10 5 5 5-5', 'M12 15V3']);
+    const FileSpreadsheet = makeIcon(['M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2Z', 'M8 13h8', 'M8 17h8', 'M12 9v12']);
+    const ImageIcon = makeIcon(['M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2Z', 'M8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z', 'm21 15-5-5L5 21']);
+    const Truck = makeIcon(['M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2', 'M15 18H9', 'M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14', 'M7 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z', 'M17 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z']);
+    const Database = makeIcon(['M12 3c4.97 0 9 1.34 9 3v12c0 1.66-4.03 3-9 3s-9-1.34-9-3V6c0-1.66 4.03-3 9-3Z', 'M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3']);
+    const Wallet = makeIcon(['M21 12V7H5a2 2 0 0 1 0-4h14v4', 'M3 5v14a2 2 0 0 0 2 2h16v-5', 'M18 12a2 2 0 0 0 0 4h4v-4Z']);
+    const QrCode = makeIcon(['M3 3h6v6H3z', 'M15 3h6v6h-6z', 'M3 15h6v6H3z', 'M15 15h3v3h-3z', 'M21 15v6h-6']);
+
+    const TRANSLATIONS = {
+      uz: {
+        appName: 'FreshMarket #1',
+        appSubtitle: 'Mini-ERP, Kassa (POS), Oddiy Tarozi va Ombor Tizimi',
+        adminRole: 'Admin (Rahbar)',
+        adminDesc: 'Sotuv, Xarajat, Qarz, Sklad, Hisobot va Sozlamalar',
+        sellerRole: 'Sotuvchi (Kassir)',
+        sellerDesc: 'Kassa (5 kassa, Top 10), oddiy tarozi, qarz va sklad',
+        adminShort: 'Admin',
+        sellerShort: 'Sotuvchi',
+        switchRole: 'almashtirish',
+        pinTitle: 'Admin kirish paroli',
+        pinDesc: 'Admin profiliga kirish uchun PIN kodni kiriting',
+        pinHint: 'Standart PIN: 1234',
+        pinWrong: "Noto'g'ri PIN kod! Qayta urinib ko'ring.",
+        enterBtn: 'Kirish',
+        online: 'Online',
+        offline: 'Offline',
+        onlineToast: 'Internet tiklandi (Online)',
+        offlineToast: 'Internet uzildi (Offline navbat faol)',
+        tabSales: 'Sotuv',
+        tabExpenses: 'Xarajat',
+        tabReports: 'Hisobot',
+        tabSettings: 'Sozlamalar',
+        tabPos: 'Kassa',
+        tabDebt: 'Qarz',
+        tabWarehouse: 'Sklad',
+        totalSales: 'Jami savdo',
+        checksCount: 'ta chek',
+        estProfit: 'Taxminiy foyda',
+        cash: 'Naqd',
+        card: 'Karta',
+        click: 'Click',
+        mixed: 'Aralash',
+        credit: 'Qarz',
+        stockIn: 'Kirim',
+        stockOut: 'Chiqim',
+        daysLeft: 'kun qoldi',
+        expired: "O'tgan!",
+        topSoldTitle: 'Eng ko‘p sotiladigan 10 ta tovar',
+        posSearchPlaceholder: 'Shtrix-kod, QR yoki nomini yozing (Enter = qo‘shish)...',
+        continuousHint: 'Uzluksiz kiritish faol: yaqin variantlardan tanlang yoki skanerlang',
+        stockLabel: 'Qoldiq',
+        cartTitle: 'Savat',
+        clearCart: 'Tozalash',
+        checkoutBtn: "To'lovga o'tish",
+        laneLabel: 'Kassa',
+        confirmSaleBtn: 'Savdoni tasdiqlash',
+        selectCustomerErr: 'Qarz uchun mijozni tanlang!',
+        saleDoneToast: 'Savdo yakunlandi',
+        receiptTitle: 'Savdo cheki',
+        receiptTime: 'Sotuv vaqti',
+        receiptPayment: "To'lov turi",
+        receiptCurrentDebt: 'Ushbu xarid qarzi',
+        receiptPrevDebt: 'Avvalgi qarzdorligi',
+        receiptTotalDebt: 'Jami qarzdorligi',
+        receiptCustomer: 'Mijoz',
+        receiptFooter: "Xaridingiz uchun rahmat. Sizni yana do'konimizda ko'rishdan mamnun bo'lamiz",
+        tgResendBtn: 'Telegramga qayta yuborish',
+        tgSettingsTitle: 'Telegram kanal sozlamalari',
+        tgBotToken: 'Bot Token',
+        tgChannelId: 'Kanal ID (@channel yoki -100...)',
+        tgAutoSend: 'Savdo chekini Telegram kanaliga avtomatik yuborish',
+        tgSaveBtn: 'Sozlamalarni saqlash',
+        tgSavedToast: 'Sozlamalar saqlandi',
+        tgSentToast: 'Chek Telegram kanaliga yuborildi',
+        receiptsHistory: 'Savdo cheklari',
+        editReceipt: 'Tahrirlash',
+        deleteReceipt: "O'chirish",
+        receiptUpdatedToast: 'Chek yangilandi',
+        receiptDeletedToast: "Chek o'chirildi",
+        viewReceipt: 'Chek',
+        manualScaleTitle: 'Oddiy tarozi',
+        kgUnit: 'Kilogramm (kg)',
+        gUnit: 'Gramm (g)',
+        addToCartWeight: 'Savatga qo‘shish',
+        addToAuditWeight: 'Reviziyaga qo‘shish',
+        weightErr: "Vaznni to'g'ri kiriting!",
+        debtTotalTitle: 'Jami qarzdorlik',
+        newCustomerBtn: 'Yangi mijoz',
+        searchCustomerPlaceholder: 'Mijoz ismi, manzil yoki raqami...',
+        noDebt: 'Qarzi yo‘q',
+        repayBtn: "To'lov qabul qilish",
+        repayTitle: "To'lov qabul qilish",
+        repayNotePlaceholder: "To'lov izohi (masalan: bo'lib to'lash, naqd...)",
+        historyTitle: 'Tarixi',
+        customerNamePlaceholder: 'Ism familiya *',
+        customerAddressPlaceholder: 'Manzil (ko‘cha, uy, mo‘ljal)',
+        customerNotePlaceholder: 'Izoh (ixtiyoriy)',
+        phoneErr: "Telefon raqami +998 dan keyin 9 ta raqam bo'lishi kerak!",
+        saveBtn: 'Saqlash',
+        confirmBtn: 'Tasdiqlash',
+        warehouseSearchPlaceholder: 'Sklad: shtrix-kod, QR, PLU yoki nom...',
+        newProductBtn: 'Yangi',
+        expiringFilter: 'Muddati yaqin (≤ 7 kun)',
+        weightedBadge: 'Tarozi',
+        costLabel: 'Kirim',
+        closeBtn: 'Yopish',
+        unknownBarcodeAdmin: "Noma'lum kod! Yangi tovar qo'shing.",
+        unknownBarcodeSeller: "Tovar bazada topilmadi! Adminga murojaat qiling.",
+        currency: "so'm",
+        qty: 'Soni',
+        price: 'Narxi',
+        sum: 'Summasi',
+        item: 'Mahsulot',
+        filterDay: 'Kunlik',
+        filterWeek: 'Haftalik',
+        filterMonth: 'Oylik',
+        filterYear: 'Yillik',
+        filterExact: 'Sana',
+        suppliersTitle: 'Yuk yetkazib beruvchi',
+        addSupplierBtn: 'Yetkazib beruvchi',
+        supplierDebt: 'Qarzdorlik',
+        supplierPaid: "To'langan",
+        supplierNamePlaceholder: 'Kompaniya / Ism *',
+        supplierPhonePlaceholder: 'Telefon',
+        supplierNotePlaceholder: 'Izoh',
+        expenseTitle: 'Xarajatlar',
+        addExpenseBtn: 'Xarajat qo‘shish',
+        expenseTypePlaceholder: 'Xarajat turi (Ijara, Soliq, Elektr...)',
+        expenseNotePlaceholder: 'Izoh',
+        reportPnl: 'Foyda va zarar',
+        reportSales: 'Mahsulot sotuvlari',
+        reportDebts: 'Qarzdorliklar',
+        reportStock: 'Sklad qoldiqlari',
+        exportExcel: 'Excel (XLSX)',
+        exportPdf: 'PDF',
+        exportPng: 'Rasm (PNG)',
+        backupTitle: 'Zaxira nusxa (JSON)',
+        backupDownload: 'JSON yuklab olish',
+        backupUpload: 'JSON dan tiklash',
+        pinChangeTitle: 'Profilga kirish paroli (PIN)',
+        newPinPlaceholder: 'Yangi PIN kod (4-6 raqam)',
+        pinChangedToast: 'Admin PIN paroli yangilandi',
+        supabaseTitle: 'Umumiy baza (Supabase Live Sync)',
+        supabaseUrlPlaceholder: 'Supabase Project URL',
+        supabaseKeyPlaceholder: 'Supabase Anon Key',
+        supabaseSyncNow: 'Live Sync (Supabase)',
+        supabaseSyncedToast: 'Supabase bilan sinxronlandi',
+        selectSupplierLabel: 'Yuk yetkazib beruvchi',
+        noSupplierOption: 'Tanlanmagan',
+        deleteBtn: "O'chirish",
+        editBtn: 'Tahrirlash',
+        auditCounted: 'Sanalgan',
+        auditShortage: 'Kamomad',
+        auditSurplus: 'Ortiqcha',
+        auditActTitle: 'Reviziya dalolatnomasi',
+        auditActConfirmed: 'Reviziya tasdiqlandi',
+      },
+      ru: {
+        appName: 'FreshMarket #1',
+        appSubtitle: 'Mini-ERP, Касса (POS), Обычные весы и Склад',
+        adminRole: 'Админ (Руководитель)',
+        adminDesc: 'Продажи, Расходы, Долги, Склад, Отчёты и Настройки',
+        sellerRole: 'Продавец (Кассир)',
+        sellerDesc: 'Касса (5 касс, Топ 10), весы, долги и склад',
+        adminShort: 'Админ',
+        sellerShort: 'Продавец',
+        switchRole: 'сменить',
+        pinTitle: 'PIN-код администратора',
+        pinDesc: 'Введите PIN-код для входа в профиль администратора',
+        pinHint: 'PIN по умолчанию: 1234',
+        pinWrong: 'Неверный PIN-код! Попробуйте снова.',
+        enterBtn: 'Войти',
+        online: 'Онлайн',
+        offline: 'Офлайн',
+        onlineToast: 'Интернет восстановлен (Онлайн)',
+        offlineToast: 'Интернет отключён (Офлайн-очередь активна)',
+        tabSales: 'Продажи',
+        tabExpenses: 'Расходы',
+        tabReports: 'Отчёты',
+        tabSettings: 'Настройки',
+        tabPos: 'Касса',
+        tabDebt: 'Долги',
+        tabWarehouse: 'Склад',
+        totalSales: 'Общие продажи',
+        checksCount: 'чеков',
+        estProfit: 'Примерная прибыль',
+        cash: 'Наличные',
+        card: 'Карта',
+        click: 'Click',
+        mixed: 'Смешанная',
+        credit: 'Долг',
+        stockIn: 'Приход',
+        stockOut: 'Расход',
+        daysLeft: 'дн. осталось',
+        expired: 'Просрочено!',
+        topSoldTitle: 'Топ-10 самых продаваемых товаров',
+        posSearchPlaceholder: 'Штрих-код, QR или название (Enter = добавить)...',
+        continuousHint: 'Непрерывный ввод: выбирайте из подсказок или сканируйте',
+        stockLabel: 'Остаток',
+        cartTitle: 'Корзина',
+        clearCart: 'Очистить',
+        checkoutBtn: 'К оплате',
+        laneLabel: 'Касса',
+        confirmSaleBtn: 'Подтвердить продажу',
+        selectCustomerErr: 'Выберите клиента для продажи в долг!',
+        saleDoneToast: 'Продажа завершена',
+        receiptTitle: 'Кассовый чек',
+        receiptTime: 'Время продажи',
+        receiptPayment: 'Способ оплаты',
+        receiptCurrentDebt: 'Долг по этому чеку',
+        receiptPrevDebt: 'Предыдущий долг',
+        receiptTotalDebt: 'Итоговый долг',
+        receiptCustomer: 'Клиент',
+        receiptFooter: 'Спасибо за покупку. Будем рады снова видеть вас в нашем магазине',
+        tgResendBtn: 'Повторно в Telegram',
+        tgSettingsTitle: 'Настройки Telegram-канала',
+        tgBotToken: 'Токен бота',
+        tgChannelId: 'ID канала (@channel или -100...)',
+        tgAutoSend: 'Автоматически отправлять чек в Telegram-канал',
+        tgSaveBtn: 'Сохранить настройки',
+        tgSavedToast: 'Настройки сохранены',
+        tgSentToast: 'Чек отправлен в Telegram-канал',
+        receiptsHistory: 'Чеки продаж',
+        editReceipt: 'Изменить',
+        deleteReceipt: 'Удалить',
+        receiptUpdatedToast: 'Чек обновлён',
+        receiptDeletedToast: 'Чек удалён',
+        viewReceipt: 'Чек',
+        manualScaleTitle: 'Обычные весы',
+        kgUnit: 'Килограммы (кг)',
+        gUnit: 'Граммы (г)',
+        addToCartWeight: 'Добавить в корзину',
+        addToAuditWeight: 'Добавить в ревизию',
+        weightErr: 'Введите корректный вес!',
+        debtTotalTitle: 'Общий долг',
+        newCustomerBtn: 'Новый клиент',
+        searchCustomerPlaceholder: 'Имя, адрес или телефон клиента...',
+        noDebt: 'Долгов нет',
+        repayBtn: 'Принять оплату',
+        repayTitle: 'Приём оплаты долга',
+        repayNotePlaceholder: 'Комментарий к оплате...',
+        historyTitle: 'История',
+        customerNamePlaceholder: 'Имя и фамилия *',
+        customerAddressPlaceholder: 'Адрес (улица, дом, ориентир)',
+        customerNotePlaceholder: 'Комментарий (необязательно)',
+        phoneErr: 'После +998 должно быть ровно 9 цифр!',
+        saveBtn: 'Сохранить',
+        confirmBtn: 'Подтвердить',
+        warehouseSearchPlaceholder: 'Склад: штрих-код, QR, PLU или название...',
+        newProductBtn: 'Новый',
+        expiringFilter: 'Скоро истекает (≤ 7 дн.)',
+        weightedBadge: 'Весовой',
+        costLabel: 'Закуп',
+        closeBtn: 'Закрыть',
+        unknownBarcodeAdmin: 'Неизвестный код! Добавьте товар.',
+        unknownBarcodeSeller: 'Товар не найден! Обратитесь к администратору.',
+        currency: 'сум',
+        qty: 'Кол-во',
+        price: 'Цена',
+        sum: 'Сумма',
+        item: 'Товар',
+        filterDay: 'День',
+        filterWeek: 'Неделя',
+        filterMonth: 'Месяц',
+        filterYear: 'Год',
+        filterExact: 'Дата',
+        suppliersTitle: 'Поставщики',
+        addSupplierBtn: 'Поставщик',
+        supplierDebt: 'Долг',
+        supplierPaid: 'Оплачено',
+        supplierNamePlaceholder: 'Компания / Имя *',
+        supplierPhonePlaceholder: 'Телефон',
+        supplierNotePlaceholder: 'Комментарий',
+        expenseTitle: 'Расходы',
+        addExpenseBtn: 'Добавить расход',
+        expenseTypePlaceholder: 'Тип расхода (Аренда, Налог, Свет...)',
+        expenseNotePlaceholder: 'Комментарий',
+        reportPnl: 'Прибыль и убытки',
+        reportSales: 'Продажи товаров',
+        reportDebts: 'Задолженности',
+        reportStock: 'Остатки склада',
+        exportExcel: 'Excel (XLSX)',
+        exportPdf: 'PDF',
+        exportPng: 'Картинка (PNG)',
+        backupTitle: 'Резервная копия (JSON)',
+        backupDownload: 'Скачать JSON',
+        backupUpload: 'Загрузить JSON',
+        pinChangeTitle: 'Пароль входа в профиль (PIN)',
+        newPinPlaceholder: 'Новый PIN (4-6 цифр)',
+        pinChangedToast: 'PIN-код администратора обновлён',
+        supabaseTitle: 'Общая база (Supabase Live Sync)',
+        supabaseUrlPlaceholder: 'Supabase Project URL',
+        supabaseKeyPlaceholder: 'Supabase Anon Key',
+        supabaseSyncNow: 'Live Sync (Supabase)',
+        supabaseSyncedToast: 'Синхронизировано с Supabase',
+        selectSupplierLabel: 'Поставщик',
+        noSupplierOption: 'Не выбран',
+        deleteBtn: 'Удалить',
+        editBtn: 'Изменить',
+        auditCounted: 'Пересчитано',
+        auditShortage: 'Недостача',
+        auditSurplus: 'Излишек',
+        auditActTitle: 'Акт ревизии',
+        auditActConfirmed: 'Ревизия подтверждена',
+      },
+    };
+
+    const DEFAULT_ADMIN_PIN = '1234';
+    const getFutureDate = (daysOffset) => new Date(Date.now() + daysOffset * 86400000).toISOString().split('T')[0];
+    const getDaysUntil = (dateStr) => {
+      if (!dateStr) return null;
+      const target = new Date(dateStr);
+      if (Number.isNaN(target.getTime())) return null;
+      const now = new Date();
+      now.setHours(0, 0, 0, 0);
+      target.setHours(0, 0, 0, 0);
+      return Math.round((target - now) / 86400000);
+    };
+    const formatUZS = (amount, lang = 'uz') => `${Math.round(Number(amount) || 0).toLocaleString('ru-RU').replace(/,/g, ' ')} ${lang === 'ru' ? 'сум' : "so'm"}`;
+    const formatDateTime = (isoStr, lang = 'uz') => {
+      const d = new Date(isoStr);
+      return Number.isNaN(d.getTime()) ? String(isoStr || '') : d.toLocaleString(lang === 'ru' ? 'ru-RU' : 'uz-UZ', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    };
+    const sanitizeUzPhoneDigits = (val) => String(val || '').replace(/\D/g, '').slice(0, 9);
+    const formatUzPhoneDisplay = (digits) => {
+      const d = sanitizeUzPhoneDigits(digits);
+      if (!d) return '+998';
+      return `+998 ${[d.slice(0, 2), d.slice(2, 5), d.slice(5, 7), d.slice(7, 9)].filter(Boolean).join(' ')}`.trim();
+    };
+    const playBeep = (type = 'success', enabled = true) => {
+      if (!enabled) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.type = type === 'success' ? 'sine' : 'sawtooth';
+        osc.frequency.setValueAtTime(type === 'success' ? 1046.5 : 220, ctx.currentTime);
+        gain.gain.setValueAtTime(0.14, ctx.currentTime);
+        osc.start();
+        osc.stop(ctx.currentTime + (type === 'success' ? 0.08 : 0.22));
+      } catch {}
+    };
+    const parseWeightedBarcode = (code) => {
+      const cleaned = code.trim();
+      if (/^(21|22)\d{11}$/.test(cleaned)) {
+        return { isWeighted: true, plu: cleaned.slice(2, 7), weightKg: Number((parseInt(cleaned.slice(7, 12), 10) / 1000).toFixed(3)) };
+      }
+      return { isWeighted: false, plu: null, weightKg: 0 };
+    };
+
+    const INITIAL_PRODUCTS = [
+      { id: 'p1', name: 'Coca-Cola 1.5L', unit: 'dona', isWeighted: false, barcodes: [{ code: '5449000000996', multiplier: 1, label: 'Dona' }, { code: '5449000000997', multiplier: 6, label: 'Korobka' }], plu: null, expectedQty: 36, countedQty: 18, costPrice: 10500, salePrice: 14000, minStock: 8, expiryDate: getFutureDate(120), soldCount: 48 },
+      { id: 'p2', name: 'Sut "Lactel" 1L 2.5%', unit: 'dona', isWeighted: false, barcodes: [{ code: '4780011223344', multiplier: 1, label: 'Dona' }], plu: null, expectedQty: 22, countedQty: null, costPrice: 10800, salePrice: 13500, minStock: 6, expiryDate: getFutureDate(3), soldCount: 41 },
+      { id: 'p3', name: 'Non (qolipli)', unit: 'dona', isWeighted: false, barcodes: [{ code: '4780099887766', multiplier: 1, label: 'Dona' }], plu: null, expectedQty: 45, countedQty: 32, costPrice: 2800, salePrice: 4000, minStock: 10, expiryDate: getFutureDate(1), soldCount: 95 },
+      { id: 'p4', name: 'Olma Golden', unit: 'kg', isWeighted: true, barcodes: [], plu: '00123', expectedQty: 25.5, countedQty: null, costPrice: 16500, salePrice: 22000, minStock: 5, expiryDate: getFutureDate(10), soldCount: 34 },
+      { id: 'p5', name: 'Shakar oq', unit: 'kg', isWeighted: true, barcodes: [], plu: '00456', expectedQty: 60, countedQty: 50, costPrice: 10200, salePrice: 12500, minStock: 15, expiryDate: getFutureDate(365), soldCount: 29 },
+      { id: 'p6', name: 'Kartoshka', unit: 'kg', isWeighted: true, barcodes: [], plu: null, expectedQty: 54, countedQty: null, costPrice: 4200, salePrice: 6000, minStock: 15, expiryDate: getFutureDate(45), soldCount: 52 },
+      { id: 'p7', name: 'Piyoz', unit: 'kg', isWeighted: true, barcodes: [], plu: null, expectedQty: 4, countedQty: null, costPrice: 3500, salePrice: 5000, minStock: 10, expiryDate: getFutureDate(30), soldCount: 27 },
+      { id: 'p8', name: "Mol go'shti (lahm)", unit: 'kg', isWeighted: true, barcodes: [], plu: null, expectedQty: 14.5, countedQty: null, costPrice: 82000, salePrice: 95000, minStock: 4, expiryDate: getFutureDate(2), soldCount: 22 },
+      { id: 'p9', name: "Yog' \"Oila tanlovi\" 1L", unit: 'dona', isWeighted: false, barcodes: [{ code: '4780055667788', multiplier: 1, label: 'Dona' }], plu: null, expectedQty: 28, countedQty: null, costPrice: 15500, salePrice: 19000, minStock: 6, expiryDate: getFutureDate(180), soldCount: 38 },
+      { id: 'p10', name: 'Choy "Ahmad" 100g', unit: 'dona', isWeighted: false, barcodes: [{ code: '4780033445566', multiplier: 1, label: 'Dona' }], plu: null, expectedQty: 3, countedQty: 10, costPrice: 22000, salePrice: 28000, minStock: 5, expiryDate: getFutureDate(240), soldCount: 19 },
+    ];
+    const INITIAL_SUPPLIERS = [
+      { id: 'sup1', name: 'Coca-Cola Bottlers', phone: '+998 90 555 11 22', note: 'Ichimliklar', debt: 420000, paidCash: 1000000, paidClick: 850000, paid: 1850000 },
+      { id: 'sup2', name: 'AgroSave Meva-Sabzavot', phone: '+998 93 444 22 33', note: 'Vaznli', debt: 150000, paidCash: 500000, paidClick: 420000, paid: 920000 },
+    ];
+    const INITIAL_EXPENSES = [
+      { id: 'exp1', type: 'Ijara', amount: 1200000, note: 'Do‘kon ijarasi', date: new Date().toISOString().split('T')[0] },
+      { id: 'exp2', type: 'Elektr energiya', amount: 240000, note: 'Muzlatkichlar', date: getFutureDate(-3) },
+    ];
+    const INITIAL_CUSTOMERS = [
+      { id: 'c1', name: 'Akmal Toshmatov', phoneDigits: '901234567', address: 'Chilonzor 5-kvartal, 12-uy', note: 'Oylikda qaytaradi', debt: 85000, history: [{ id: 'h1', type: 'debt', amount: 85000, note: 'Nasiya savdo', date: new Date(Date.now() - 86400000 * 2).toISOString() }] },
+      { id: 'c2', name: 'Dilnoza Karimova', phoneDigits: '937778899', address: 'Yunusobod 11, 44-xonadon', note: 'Doimiy mijoz', debt: 42000, history: [{ id: 'h2', type: 'debt', amount: 62000, note: 'Nasiya savdo', date: new Date(Date.now() - 86400000 * 5).toISOString() }, { id: 'h3', type: 'payment', amount: 20000, method: 'naqd', note: 'Qisman to‘lov', date: new Date(Date.now() - 86400000 * 1).toISOString() }] },
+    ];
+    const INITIAL_SALES = [
+      { id: 'CHK-1001', lane: 1, items: [{ productId: 'p1', name: 'Coca-Cola 1.5L', qty: 2, unit: 'dona', price: 14000, cost: 10500 }, { productId: 'p3', name: 'Non (qolipli)', qty: 3, unit: 'dona', price: 4000, cost: 2800 }], total: 40000, profit: 10600, paymentMethod: 'naqd', cashPart: 40000, cardPart: 0, clickPart: 0, debtPart: 0, previousDebt: 0, newTotalDebt: 0, customerId: null, customerName: null, sellerRole: 'seller', timestamp: new Date(Date.now() - 3600000 * 3).toISOString(), telegramStatus: 'sent' },
+      { id: 'CHK-1002', lane: 2, items: [{ productId: 'p8', name: "Mol go'shti (lahm)", qty: 1.5, unit: 'kg', price: 95000, cost: 82000 }, { productId: 'p6', name: 'Kartoshka', qty: 3, unit: 'kg', price: 6000, cost: 4200 }], total: 160500, profit: 24900, paymentMethod: 'karta', cashPart: 0, cardPart: 160500, clickPart: 0, debtPart: 0, previousDebt: 0, newTotalDebt: 0, customerId: null, customerName: null, sellerRole: 'admin', timestamp: new Date(Date.now() - 3600000 * 1).toISOString(), telegramStatus: 'sent' },
+    ];
+    const createInitialLanes = () => [1, 2, 3, 4, 5].map((id) => ({ id, cart: [], paymentMethod: 'naqd', mixedCash: '', mixedCard: '', mixedClick: '', customerId: '' }));
+
+    const STORAGE_KEYS = {
+      PRODUCTS: 'fm_erp_products_v4', QUEUE: 'fm_erp_sync_queue_v4', CUSTOMERS: 'fm_erp_customers_v4',
+      SALES: 'fm_erp_sales_v4', ROLE: 'fm_erp_role_v4', LANG: 'fm_erp_lang_v4', LANES: 'fm_erp_lanes_v4',
+      TG: 'fm_erp_tg_v4', SUPPLIERS: 'fm_erp_suppliers_v4', EXPENSES: 'fm_erp_expenses_v4',
+      ADMIN_PIN: 'fm_erp_admin_pin_v4', SUPABASE: 'fm_erp_supabase_v4', STOCK_MOVEMENTS: 'fm_erp_stock_movements_v4',
+    };
+
+    const loadJson = (key, fallback) => {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch {
+        return fallback;
+      }
+    };
+
+    const matchesDateRange = (dateInput, range, exactDate, toDate = '') => {
+      if (!dateInput) return true;
+      const d = new Date(dateInput);
+      if (Number.isNaN(d.getTime())) return true;
+      const now = new Date();
+      if (range === 'day') return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+      if (range === 'exact') {
+        const isoDay = d.toISOString().split('T')[0];
+        if (exactDate && isoDay < exactDate) return false;
+        if (toDate && isoDay > toDate) return false;
+        return true;
+      }
+      if (range === 'week') return d >= new Date(now.getTime() - 7 * 86400000) && d <= now;
+      if (range === 'month') return d >= new Date(now.getFullYear(), now.getMonth() - 1, now.getDate()) && d <= now;
+      if (range === 'year') return d >= new Date(now.getFullYear() - 1, now.getMonth(), now.getDate()) && d <= now;
+      return true;
+    };
+
+    const getDateRangeSummary = (range, exactDate, lang = 'uz', toDate = '') => {
+      const now = new Date();
+      const fmt = (d) => d.toLocaleDateString(lang === 'ru' ? 'ru-RU' : 'uz-UZ', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      if (range === 'day') return fmt(now);
+      if (range === 'exact') return `${exactDate ? fmt(new Date(exactDate)) : '...'} — ${toDate ? fmt(new Date(toDate)) : '...'}`;
+      if (range === 'week') return `${fmt(new Date(now.getTime() - 7 * 86400000))} — ${fmt(now)}`;
+      if (range === 'month') return `${fmt(new Date(now.getFullYear(), now.getMonth() - 1, now.getDate()))} — ${fmt(now)}`;
+      if (range === 'year') return `${fmt(new Date(now.getFullYear() - 1, now.getMonth(), now.getDate()))} — ${fmt(now)}`;
+      return '';
+    };
+
+    const matchesFromToDate = (dateInput, fromDate, toDate) => {
+      if (!dateInput) return true;
+      const d = new Date(dateInput);
+      if (Number.isNaN(d.getTime())) return true;
+      const day = d.toISOString().split('T')[0];
+      if (fromDate && day < fromDate) return false;
+      if (toDate && day > toDate) return false;
+      return true;
+    };
+
+    const downloadExcelXlsx = (filename, headers, rows) => {
+      const csv = [headers, ...rows].map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${filename}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+
+    const downloadReportPng = (filename, title, headers, rows) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1100;
+      canvas.height = Math.max(240, 90 + rows.length * 32);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 18px sans-serif';
+      ctx.fillText(title, 20, 36);
+      ctx.font = 'bold 12px sans-serif';
+      headers.forEach((h, i) => ctx.fillText(String(h), 20 + i * 115, 70));
+      ctx.font = '12px sans-serif';
+      rows.forEach((r, ri) => r.forEach((cell, ci) => ctx.fillText(String(cell ?? '').slice(0, 18), 20 + ci * 115, 96 + ri * 28)));
+      const url = canvas.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${filename}.png`;
+      a.click();
+    };
+
+    const exportReportPdf = (title, headers, rows) => {
+      const win = window.open('', '_blank', 'width=800,height=600');
+      if (!win) return;
+      win.document.write(`<html><head><title>${title}</title><style>body{font-family:sans-serif;padding:24px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5e1;padding:8px;font-size:12px}th{background:#0f172a;color:#fff}</style></head><body><h2>${title}</h2><table><thead><tr>${headers.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table><script>window.print();</script></body></html>`);
+      win.document.close();
+    };
+
+    function App() {
+      const [lang, setLang] = useState(() => {
+        try { return localStorage.getItem(STORAGE_KEYS.LANG) || 'uz'; } catch { return 'uz'; }
+      });
+      const t = TRANSLATIONS[lang] || TRANSLATIONS.uz;
+
+      const [adminPin, setAdminPin] = useState(() => {
+        try { return localStorage.getItem(STORAGE_KEYS.ADMIN_PIN) || DEFAULT_ADMIN_PIN; } catch { return DEFAULT_ADMIN_PIN; }
+      });
+      const [newPinDraft, setNewPinDraft] = useState('');
+      const [role, setRole] = useState(() => {
+        try { return localStorage.getItem(STORAGE_KEYS.ROLE) || null; } catch { return null; }
+      });
+      const [pinModalOpen, setPinModalOpen] = useState(false);
+      const [pinInput, setPinInput] = useState('');
+      const [pinError, setPinError] = useState('');
+
+      const [activeTab, setActiveTab] = useState('kassa');
+      const [isOnline, setIsOnline] = useState(navigator.onLine !== false);
+      const [soundEnabled, setSoundEnabled] = useState(true);
+      const [toast, setToast] = useState(null);
+
+      const [products, setProducts] = useState(() => loadJson(STORAGE_KEYS.PRODUCTS, INITIAL_PRODUCTS));
+      const [customers, setCustomers] = useState(() => loadJson(STORAGE_KEYS.CUSTOMERS, INITIAL_CUSTOMERS));
+      const [sales, setSales] = useState(() => loadJson(STORAGE_KEYS.SALES, INITIAL_SALES));
+      const [suppliers, setSuppliers] = useState(() => loadJson(STORAGE_KEYS.SUPPLIERS, INITIAL_SUPPLIERS));
+      const [expenses, setExpenses] = useState(() => loadJson(STORAGE_KEYS.EXPENSES, INITIAL_EXPENSES));
+      const [syncQueue, setSyncQueue] = useState(() => loadJson(STORAGE_KEYS.QUEUE, []));
+      const [stockMovements, setStockMovements] = useState(() => loadJson(STORAGE_KEYS.STOCK_MOVEMENTS, []));
+      const [supabaseConfig, setSupabaseConfig] = useState(() => loadJson(STORAGE_KEYS.SUPABASE, { url: '', anonKey: '', enabled: false, lastSync: null }));
+      const [tgSettings, setTgSettings] = useState(() => loadJson(STORAGE_KEYS.TG, { botToken: '7123456789:AAH_demo_token_freshmarket', channelId: '@freshmarket_receipts', autoSend: true }));
+      const [lanes, setLanes] = useState(() => {
+        const saved = loadJson(STORAGE_KEYS.LANES, null);
+        return Array.isArray(saved) && saved.length === 5 ? saved : createInitialLanes();
+      });
+      const [activeLaneId, setActiveLaneId] = useState(1);
+
+      const [salesDateRange, setSalesDateRange] = useState('month');
+      const [salesExactDate, setSalesExactDate] = useState(getFutureDate(-16));
+      const [salesToDate, setSalesToDate] = useState(new Date().toISOString().split('T')[0]);
+      const [debtDateRange, setDebtDateRange] = useState('year');
+      const [debtExactDate, setDebtExactDate] = useState(getFutureDate(-16));
+      const [debtToDate, setDebtToDate] = useState(new Date().toISOString().split('T')[0]);
+      const [expenseDateRange, setExpenseDateRange] = useState('month');
+      const [expenseExactDate, setExpenseExactDate] = useState(getFutureDate(-16));
+      const [expenseToDate, setExpenseToDate] = useState(new Date().toISOString().split('T')[0]);
+
+      const [reportTab, setReportTab] = useState('pnl');
+      const [reportFromDate, setReportFromDate] = useState(getFutureDate(-30));
+      const [reportToDate, setReportToDate] = useState(new Date().toISOString().split('T')[0]);
+
+      const [movementHistoryFilter, setMovementHistoryFilter] = useState({ date: '', productId: '', productSearch: '', productSearchOpen: false, supplierId: '' });
+      const [editingReceipt, setEditingReceipt] = useState(null);
+      const [activeReceipt, setActiveReceipt] = useState(null);
+
+      const [supplierModal, setSupplierModal] = useState({ open: false, editing: null, name: '', phone: '', note: '', debt: '0', paidCash: '0', paidClick: '0' });
+      const [expenseModal, setExpenseModal] = useState({ open: false, type: '', amount: '', date: new Date().toISOString().split('T')[0], note: '' });
+      const [qrScanModal, setQrScanModal] = useState({ open: false, target: 'warehouse', code: '' });
+      const qrVideoRef = useRef(null);
+      const qrStreamRef = useRef(null);
+      const backupFileRef = useRef(null);
+
+      const [posSearch, setPosSearch] = useState('');
+      const [posSuggestionsOpen, setPosSuggestionsOpen] = useState(false);
+      const [showCheckoutModal, setShowCheckoutModal] = useState(false);
+      const [scaleModal, setScaleModal] = useState({ open: false, product: null, mode: 'pos', unitMode: 'kg', value: '1' });
+
+      const [warehouseSearch, setWarehouseSearch] = useState('');
+      const [warehouseSuggestionsOpen, setWarehouseSuggestionsOpen] = useState(false);
+      const [onlyExpiring, setOnlyExpiring] = useState(false);
+      const [showAddModal, setShowAddModal] = useState(false);
+      const [newProductForm, setNewProductForm] = useState({ name: '', barcode: '', unit: 'dona', expectedQty: 0, costPrice: '', salePrice: '', minStock: 5, expiryDate: getFutureDate(30) });
+
+      const [stockMovementModal, setStockMovementModal] = useState({ open: false, mode: 'in', productSearch: '', productSuggestionsOpen: false, productId: '', supplierSearch: '', supplierSuggestionsOpen: false, supplierId: '', paymentMethod: 'naqd', qty: '', costPrice: '', note: '', expiryDate: getFutureDate(60) });
+
+      const [customerSearch, setCustomerSearch] = useState('');
+      const [customerSuggestionsOpen, setCustomerSuggestionsOpen] = useState(false);
+      const [checkoutCustomerSearch, setCheckoutCustomerSearch] = useState('');
+      const [checkoutCustomerSuggestionsOpen, setCheckoutCustomerSuggestionsOpen] = useState(false);
+      const [showAddCustomerModal, setShowAddCustomerModal] = useState(false);
+      const [newCustomerForm, setNewCustomerForm] = useState({ name: '', phoneDigits: '', address: '', note: '' });
+      const [customerPhoneErr, setCustomerPhoneErr] = useState('');
+      const [repayModal, setRepayModal] = useState({ open: false, customer: null, amount: '', method: 'naqd', note: '' });
+      const [expandedCustomerId, setExpandedCustomerId] = useState(null);
+      const [scannedProduct, setScannedProduct] = useState(null);
+      const [scannedDelta, setScannedDelta] = useState(1);
+      const [scannedNote, setScannedNote] = useState('');
+      const [showReportModal, setShowReportModal] = useState(false);
+
+      useEffect(() => {
+        try {
+          localStorage.setItem(STORAGE_KEYS.LANG, lang);
+          localStorage.setItem(STORAGE_KEYS.ADMIN_PIN, adminPin);
+          localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(products));
+          localStorage.setItem(STORAGE_KEYS.CUSTOMERS, JSON.stringify(customers));
+          localStorage.setItem(STORAGE_KEYS.SALES, JSON.stringify(sales));
+          localStorage.setItem(STORAGE_KEYS.SUPPLIERS, JSON.stringify(suppliers));
+          localStorage.setItem(STORAGE_KEYS.STOCK_MOVEMENTS, JSON.stringify(stockMovements));
+          localStorage.setItem(STORAGE_KEYS.EXPENSES, JSON.stringify(expenses));
+          localStorage.setItem(STORAGE_KEYS.QUEUE, JSON.stringify(syncQueue));
+          localStorage.setItem(STORAGE_KEYS.LANES, JSON.stringify(lanes));
+          localStorage.setItem(STORAGE_KEYS.TG, JSON.stringify(tgSettings));
+          localStorage.setItem(STORAGE_KEYS.SUPABASE, JSON.stringify(supabaseConfig));
+          if (role) localStorage.setItem(STORAGE_KEYS.ROLE, role);
+          else localStorage.removeItem(STORAGE_KEYS.ROLE);
+        } catch {}
+      }, [lang, adminPin, products, customers, sales, suppliers, stockMovements, expenses, syncQueue, lanes, tgSettings, supabaseConfig, role]);
+
+      useEffect(() => () => stopQrCamera(), []);
+
+      const showToast = (message, type = 'success') => {
+        setToast({ message, type });
+        setTimeout(() => setToast((prev) => (prev?.message === message ? null : prev)), 2600);
+      };
+
+      const pushSyncEvent = (type, label, qty, unit, meta = {}) => {
+        setSyncQueue((prev) => [{ id: 'q_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), type, label, qty, unit, meta, status: isOnline ? 'synced' : 'pending', timestamp: new Date().toISOString() }, ...prev].slice(0, 200));
+      };
+
+      const pendingCount = useMemo(() => syncQueue.filter((i) => i.status === 'pending').length, [syncQueue]);
+      const activeLane = useMemo(() => lanes.find((l) => l.id === activeLaneId) || lanes[0], [lanes, activeLaneId]);
+      const updateActiveLane = (updater) => setLanes((prev) => prev.map((lane) => (lane.id !== activeLaneId ? lane : typeof updater === 'function' ? updater(lane) : { ...lane, ...updater })));
+
+      const openManualScale = (product, mode = 'pos') => setScaleModal({ open: true, product, mode, unitMode: 'kg', value: '1' });
+      const scaleWeightKg = useMemo(() => {
+        const raw = parseFloat(scaleModal.value) || 0;
+        return raw <= 0 ? 0 : Number((scaleModal.unitMode === 'g' ? raw / 1000 : raw).toFixed(3));
+      }, [scaleModal.value, scaleModal.unitMode]);
+
+      const addToCart = (product, qty = 1) => updateActiveLane((lane) => {
+        const existing = lane.cart.find((i) => i.productId === product.id);
+        return {
+          ...lane,
+          cart: existing
+            ? lane.cart.map((i) => (i.productId === product.id ? { ...i, qty: Number((i.qty + qty).toFixed(3)) } : i))
+            : [...lane.cart, { productId: product.id, name: product.name, unit: product.unit, price: product.salePrice, cost: product.costPrice || 0, qty: Number(qty.toFixed(3)), isWeighted: product.isWeighted }],
+        };
+      });
+
+      const confirmManualScale = () => {
+        if (!scaleModal.product || scaleWeightKg <= 0) return showToast(t.weightErr, 'error');
+        if (scaleModal.mode === 'pos') {
+          addToCart(scaleModal.product, scaleWeightKg);
+          playBeep('success', soundEnabled);
+          showToast(`${scaleModal.product.name} (${scaleWeightKg} kg)`, 'success');
+        } else {
+          setScannedProduct(scaleModal.product);
+          setScannedDelta(scaleWeightKg);
+          setScannedNote(`${t.manualScaleTitle}: ${scaleWeightKg} kg`);
+        }
+        setScaleModal((p) => ({ ...p, open: false }));
+      };
+
+      const requestAdminAccess = () => { setPinInput(''); setPinError(''); setPinModalOpen(true); };
+      const handlePinSubmit = (e) => {
+        e.preventDefault();
+        if (pinInput.trim() === adminPin) {
+          setPinModalOpen(false); setPinInput(''); setPinError(''); setRole('admin'); setActiveTab('sotuv');
+          showToast(`${t.adminShort} — ${t.enterBtn}`, 'success');
+        } else {
+          setPinError(t.pinWrong); playBeep('error', soundEnabled);
+        }
+      };
+
+      const stopQrCamera = () => {
+        if (qrStreamRef.current) {
+          qrStreamRef.current.getTracks().forEach((tr) => tr.stop());
+          qrStreamRef.current = null;
+        }
+      };
+      const openQrScanner = async (target = 'warehouse') => {
+        setQrScanModal({ open: true, target, code: '' });
+        if (navigator.mediaDevices?.getUserMedia) {
+          try {
+            const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+            qrStreamRef.current = stream;
+            setTimeout(() => { if (qrVideoRef.current) qrVideoRef.current.srcObject = stream; }, 60);
+          } catch {}
+        }
+      };
+      const closeQrScanner = () => { stopQrCamera(); setQrScanModal({ open: false, target: 'warehouse', code: '' }); };
+
+      const handleBarcodeScan = (rawCode, target = 'audit') => {
+        const code = rawCode.trim();
+        if (!code) return false;
+        const parsed = parseWeightedBarcode(code);
+        if (parsed.isWeighted) {
+          const found = products.find((p) => p.plu === parsed.plu);
+          if (found) {
+            playBeep('success', soundEnabled);
+            if (target === 'pos') addToCart(found, parsed.weightKg);
+            else if (target === 'warehouse') setWarehouseSearch(found.name);
+            else { setScannedProduct(found); setScannedDelta(parsed.weightKg); setScannedNote(`EAN-13: +${parsed.weightKg} kg`); }
+            return true;
+          }
+        }
+        for (const product of products) {
+          const match = product.barcodes.find((b) => b.code === code);
+          if (match) {
+            playBeep('success', soundEnabled);
+            if (target === 'pos') addToCart(product, match.multiplier);
+            else if (target === 'warehouse') setWarehouseSearch(product.name);
+            else { setScannedProduct(product); setScannedDelta(match.multiplier); setScannedNote(match.label); }
+            return true;
+          }
+          if (product.plu === code) {
+            playBeep('success', soundEnabled);
+            if (target === 'pos') openManualScale(product, 'pos');
+            else if (target === 'warehouse') setWarehouseSearch(product.name);
+            else { setScannedProduct(product); setScannedDelta(1); setScannedNote(`PLU: ${code}`); }
+            return true;
+          }
+        }
+        playBeep('error', soundEnabled);
+        if (role === 'admin' && (/^\d{8,}$/.test(code) || target === 'audit')) {
+          setNewProductForm({ name: '', barcode: code, unit: 'dona', expectedQty: 0, costPrice: '', salePrice: '', minStock: 5, expiryDate: getFutureDate(30) });
+          setShowAddModal(true);
+          showToast(t.unknownBarcodeAdmin, 'error');
+        } else if (target === 'audit') {
+          showToast(t.unknownBarcodeSeller, 'error');
+        }
+        return false;
+      };
+
+      const cartTotal = useMemo(() => activeLane.cart.reduce((sum, i) => sum + i.price * i.qty, 0), [activeLane.cart]);
+      const paymentLabel = (m) => ({ naqd: t.cash, karta: t.card, click: t.click, aralash: t.mixed }[m] || t.credit);
+
+      const handleCompleteSale = () => {
+        if (!activeLane.cart.length) return;
+        let cashPart = 0, cardPart = 0, clickPart = 0, debtPart = 0;
+        if (activeLane.paymentMethod === 'naqd') cashPart = cartTotal;
+        else if (activeLane.paymentMethod === 'karta') cardPart = cartTotal;
+        else if (activeLane.paymentMethod === 'click') clickPart = cartTotal;
+        else if (activeLane.paymentMethod === 'aralash') {
+          cashPart = Math.max(0, Math.min(cartTotal, parseFloat(activeLane.mixedCash) || 0));
+          cardPart = Math.max(0, Math.min(cartTotal - cashPart, parseFloat(activeLane.mixedCard) || 0));
+          clickPart = Math.max(0, Math.min(cartTotal - cashPart - cardPart, parseFloat(activeLane.mixedClick) || 0));
+          debtPart = Math.max(0, cartTotal - cashPart - cardPart - clickPart);
+          if (debtPart > 0 && !activeLane.customerId) return showToast(t.selectCustomerErr, 'error');
+        } else {
+          if (!activeLane.customerId) return showToast(t.selectCustomerErr, 'error');
+          debtPart = cartTotal;
+        }
+        const customerObj = customers.find((c) => c.id === activeLane.customerId) || null;
+        const previousDebt = customerObj ? customerObj.debt : 0;
+        const totalCost = activeLane.cart.reduce((sum, i) => sum + (i.cost || 0) * i.qty, 0);
+
+        setProducts((prev) => prev.map((p) => {
+          const sold = activeLane.cart.find((i) => i.productId === p.id);
+          return sold ? { ...p, expectedQty: Number(Math.max(0, p.expectedQty - sold.qty).toFixed(3)), soldCount: (p.soldCount || 0) + sold.qty } : p;
+        }));
+        if (debtPart > 0 && customerObj) {
+          setCustomers((prev) => prev.map((c) => c.id !== customerObj.id ? c : { ...c, debt: c.debt + debtPart, history: [{ id: 'h_' + Date.now(), type: 'debt', amount: debtPart, note: `${t.credit}: ${activeLane.cart.map((i) => i.name).slice(0, 3).join(', ')}`, date: new Date().toISOString() }, ...c.history] }));
+        }
+        const receiptId = 'CHK-' + String(1000 + sales.length + 1);
+        const newSale = { id: receiptId, lane: activeLane.id, items: activeLane.cart.map((i) => ({ ...i })), total: cartTotal, profit: cartTotal - totalCost, paymentMethod: activeLane.paymentMethod, cashPart, cardPart, clickPart, debtPart, previousDebt, newTotalDebt: previousDebt + debtPart, customerId: customerObj?.id || null, customerName: customerObj?.name || null, sellerRole: role, timestamp: new Date().toISOString(), telegramStatus: tgSettings.autoSend ? 'sent' : 'pending' };
+        setSales((prev) => [newSale, ...prev]);
+        pushSyncEvent('sale', `${t.laneLabel} #${activeLane.id}`, cartTotal, t.currency, { receiptId });
+        updateActiveLane({ cart: [], paymentMethod: 'naqd', mixedCash: '', mixedCard: '', mixedClick: '', customerId: '' });
+        setShowCheckoutModal(false);
+        setActiveReceipt(newSale);
+        playBeep('success', soundEnabled);
+        showToast(`${t.saleDoneToast}: ${formatUZS(cartTotal, lang)}`, 'success');
+      };
+
+      const handleStockMovementSubmit = (e) => {
+        e.preventDefault();
+        const qty = parseFloat(stockMovementModal.qty) || 0;
+        const targetProd = products.find((p) => p.id === stockMovementModal.productId);
+        if (!targetProd || qty <= 0) return;
+        const isIn = stockMovementModal.mode === 'in';
+        const unitCost = parseFloat(stockMovementModal.costPrice) || targetProd.costPrice || 0;
+        const moveAmount = qty * unitCost;
+        const supplierObj = isIn ? suppliers.find((s) => s.id === stockMovementModal.supplierId) || null : null;
+
+        setProducts((prev) => prev.map((p) => p.id !== targetProd.id ? p : { ...p, expectedQty: Number((isIn ? p.expectedQty + qty : Math.max(0, p.expectedQty - qty)).toFixed(3)), costPrice: isIn && stockMovementModal.costPrice ? unitCost : p.costPrice }));
+        if (supplierObj) {
+          setSuppliers((prev) => prev.map((sup) => {
+            if (sup.id !== supplierObj.id) return sup;
+            if (stockMovementModal.paymentMethod === 'qarz') return { ...sup, debt: (sup.debt || 0) + moveAmount };
+            if (stockMovementModal.paymentMethod === 'click') return { ...sup, paidClick: (sup.paidClick || 0) + moveAmount, paid: (sup.paid || 0) + moveAmount };
+            return { ...sup, paidCash: (sup.paidCash || 0) + moveAmount, paid: (sup.paid || 0) + moveAmount };
+          }));
+        }
+        setStockMovements((prev) => [{ id: 'mv_' + Date.now(), mode: stockMovementModal.mode, date: new Date().toISOString().split('T')[0], timestamp: new Date().toISOString(), productId: targetProd.id, productName: targetProd.name, unit: targetProd.unit, qty, unitCost, totalAmount: moveAmount, supplierId: supplierObj?.id || '', supplierName: supplierObj?.name || '', note: !isIn ? stockMovementModal.note.trim() : '', paymentMethod: stockMovementModal.paymentMethod }, ...prev]);
+        setStockMovementModal({ open: false, mode: 'in', productSearch: '', productSuggestionsOpen: false, productId: '', supplierSearch: '', supplierSuggestionsOpen: false, supplierId: '', paymentMethod: 'naqd', qty: '', costPrice: '', note: '', expiryDate: getFutureDate(60) });
+        playBeep('success', soundEnabled);
+        showToast(`${isIn ? t.stockIn : t.stockOut}: ${targetProd.name} (${qty})`, 'success');
+      };
+
+      const top10Products = useMemo(() => [...products].sort((a, b) => (b.soldCount || 0) - (a.soldCount || 0)).slice(0, 10), [products]);
+      const totalCustomerDebt = useMemo(() => customers.reduce((sum, c) => sum + c.debt, 0), [customers]);
+      const auditStats = useMemo(() => {
+        let counted = 0, shortage = 0, surplus = 0;
+        products.forEach((p) => { if (p.countedQty !== null) { counted++; const d = p.countedQty - p.expectedQty; if (d < 0) shortage++; if (d > 0) surplus++; } });
+        return { counted, shortage, surplus };
+      }, [products]);
+
+      const filteredSales = useMemo(() => sales.filter((s) => matchesDateRange(s.timestamp, salesDateRange, salesExactDate, salesToDate)), [sales, salesDateRange, salesExactDate, salesToDate]);
+      const filteredExpenses = useMemo(() => expenses.filter((e) => matchesDateRange(e.date, expenseDateRange, expenseExactDate, expenseToDate)), [expenses, expenseDateRange, expenseExactDate, expenseToDate]);
+      const filteredWarehouseProducts = useMemo(() => products.filter((p) => {
+        const d = getDaysUntil(p.expiryDate);
+        if (onlyExpiring && (d === null || d > 7)) return false;
+        const q = warehouseSearch.trim().toLowerCase();
+        return !q || p.name.toLowerCase().includes(q) || p.barcodes.some((b) => b.code.includes(q)) || (p.plu && p.plu.includes(q));
+      }), [products, warehouseSearch, onlyExpiring]);
+      const filteredCustomers = useMemo(() => customers.filter((c) => {
+        const q = customerSearch.trim().toLowerCase();
+        if (q && !c.name.toLowerCase().includes(q) && !formatUzPhoneDisplay(c.phoneDigits).includes(q) && !(c.address || '').toLowerCase().includes(q)) return false;
+        if (role === 'admin' && c.history?.[0]?.date && !matchesDateRange(c.history[0].date, debtDateRange, debtExactDate, debtToDate)) return false;
+        return true;
+      }), [customers, customerSearch, role, debtDateRange, debtExactDate, debtToDate]);
+
+      if (!role) {
+        return (
+          <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4 text-slate-900">
+            <div className="w-full max-w-md bg-white rounded-[2rem] shadow-2xl border border-slate-200 p-6 space-y-5">
+              <div className="flex justify-end">
+                <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+                  {['uz', 'ru'].map((code) => (
+                    <button key={code} onClick={() => setLang(code)} className={`px-3 py-1 rounded-lg text-xs font-extrabold uppercase ${lang === code ? 'bg-slate-900 text-white' : 'text-slate-600'}`}>{code}</button>
+                  ))}
+                </div>
+              </div>
+              <div className="text-center space-y-2">
+                <div className="w-16 h-16 mx-auto rounded-2xl bg-emerald-600 text-white flex items-center justify-center shadow-lg"><ScanBarcode className="w-9 h-9" /></div>
+                <h1 className="text-2xl font-extrabold">{t.appName}</h1>
+                <p className="text-sm text-slate-500">{t.appSubtitle}</p>
+              </div>
+              <div className="space-y-3">
+                <button onClick={requestAdminAccess} className="w-full p-4 rounded-2xl border-2 border-slate-200 hover:border-emerald-500 bg-slate-50 text-left flex items-center gap-4">
+                  <div className="w-12 h-12 rounded-xl bg-slate-900 text-emerald-400 flex items-center justify-center"><ShieldCheck className="w-6 h-6" /></div>
+                  <div className="flex-1"><div className="flex justify-between"><p className="font-extrabold">{t.adminRole}</p><Lock className="w-4 h-4 text-slate-400" /></div><p className="text-xs text-slate-500">{t.adminDesc}</p></div>
+                </button>
+                <button onClick={() => { setRole('seller'); setActiveTab('kassa'); }} className="w-full p-4 rounded-2xl border-2 border-slate-200 hover:border-blue-500 bg-slate-50 text-left flex items-center gap-4">
+                  <div className="w-12 h-12 rounded-xl bg-blue-600 text-white flex items-center justify-center"><UserCheck className="w-6 h-6" /></div>
+                  <div><p className="font-extrabold">{t.sellerRole}</p><p className="text-xs text-slate-500">{t.sellerDesc}</p></div>
+                </button>
+              </div>
+            </div>
+            {pinModalOpen && (
+              <div className="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4">
+                <form onSubmit={handlePinSubmit} className="w-full max-w-xs bg-white rounded-3xl p-5 shadow-2xl space-y-3">
+                  <div className="flex justify-between items-center"><h2 className="font-extrabold text-sm flex items-center gap-1.5"><Lock className="w-4 h-4 text-emerald-600" /> {t.pinTitle}</h2><button type="button" onClick={() => setPinModalOpen(false)} className="p-1 rounded-full bg-slate-100"><X className="w-4 h-4" /></button></div>
+                  <input type="password" inputMode="numeric" maxLength={6} autoFocus value={pinInput} onChange={(e) => { setPinInput(e.target.value.replace(/\D/g, '')); setPinError(''); }} placeholder="••••" className="w-full text-center text-2xl tracking-[0.5em] font-extrabold border border-slate-300 rounded-xl py-2.5" />
+                  <p className="text-[11px] text-slate-400 text-center">{t.pinHint}</p>
+                  {pinError && <p className="text-xs font-bold text-rose-600 text-center">{pinError}</p>}
+                  <button type="submit" className="w-full py-3 rounded-xl bg-slate-900 text-white font-bold text-sm">{t.enterBtn}</button>
+                </form>
+              </div>
+            )}
+          </div>
+        );
+      }
+
+      const navItems = role === 'admin'
+        ? [{ id: 'sotuv', label: t.tabSales, icon: BarChart3 }, { id: 'xarajat', label: t.tabExpenses, icon: Wallet }, { id: 'qarz', label: t.tabDebt, icon: BookOpen }, { id: 'sklad', label: t.tabWarehouse, icon: Package }, { id: 'hisobot', label: t.tabReports, icon: FileCheck }, { id: 'sozlamalar', label: t.tabSettings, icon: Settings }]
+        : [{ id: 'kassa', label: t.tabPos, icon: ShoppingCart, badge: activeLane.cart.length }, { id: 'qarz', label: t.tabDebt, icon: BookOpen }, { id: 'sklad', label: t.tabWarehouse, icon: Package }];
+
+      return (
+        <div className="min-h-screen bg-slate-100 flex items-center justify-center sm:p-4 text-slate-900">
+          <div className="w-full max-w-md bg-white sm:rounded-[2.25rem] sm:shadow-2xl sm:border sm:border-slate-200 flex flex-col h-screen sm:h-[860px] overflow-hidden relative">
+            <header className="bg-slate-900 text-white px-3 py-2.5 flex items-center justify-between shrink-0 z-20 gap-1.5">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${role === 'admin' ? 'bg-emerald-500' : 'bg-blue-500'}`}>
+                  {role === 'admin' ? <ShieldCheck className="w-4 h-4" /> : <UserCheck className="w-4 h-4" />}
+                </div>
+                <div className="min-w-0">
+                  <h1 className="text-xs font-bold truncate">{t.appName}</h1>
+                  <button onClick={() => role === 'admin' ? (setRole('seller'), setActiveTab('kassa')) : requestAdminAccess()} className="text-[10px] text-emerald-300 truncate">{role === 'admin' ? t.adminShort : t.sellerShort} ⇄ {t.switchRole}</button>
+                </div>
+              </div>
+              <div className="flex items-center gap-1">
+                <button onClick={() => setLang(lang === 'uz' ? 'ru' : 'uz')} className="px-2 py-1 rounded-lg bg-slate-800 text-emerald-300 text-[10px] font-extrabold uppercase flex items-center gap-1"><Languages className="w-3.5 h-3.5" />{lang}</button>
+                <button onClick={() => setSoundEnabled(!soundEnabled)} className="p-1.5 rounded-lg bg-slate-800 text-emerald-400">{soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}</button>
+                <button onClick={() => { const next = !isOnline; setIsOnline(next); showToast(next ? t.onlineToast : t.offlineToast, next ? 'success' : 'error'); }} className={`px-1.5 py-1 rounded-full text-[10px] font-bold flex items-center gap-1 ${isOnline ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}`}>
+                  {isOnline ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
+                  {pendingCount > 0 && <span className="px-1 bg-amber-500 text-slate-950 rounded-full text-[9px]">{pendingCount}</span>}
+                </button>
+                <button onClick={() => setRole(null)} className="p-1.5 rounded-lg bg-slate-800 text-slate-400"><LogOut className="w-3.5 h-3.5" /></button>
+              </div>
+            </header>
+
+            {toast && (
+              <div className="absolute top-14 left-3 right-3 z-50">
+                <div className={`px-3 py-2 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 ${toast.type === 'error' ? 'bg-rose-600 text-white' : 'bg-slate-900 text-emerald-400'}`}>
+                  {toast.type === 'error' ? <AlertTriangle className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4" />}
+                  <span>{toast.message}</span>
+                </div>
+              </div>
+            )}
+
+            <main className="flex-1 overflow-y-auto bg-slate-50 pb-20">
+              {activeTab === 'sotuv' && role === 'admin' && (
+                <div className="p-4 space-y-3">
+                  <div className="bg-white p-2.5 rounded-2xl border border-slate-200 space-y-2">
+                    <div className="flex gap-1 overflow-x-auto">
+                      {[['day', t.filterDay], ['week', t.filterWeek], ['month', t.filterMonth], ['year', t.filterYear], ['exact', t.filterExact]].map(([id, label]) => (
+                        <button key={id} onClick={() => setSalesDateRange(id)} className={`px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 ${salesDateRange === id ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'}`}>{label}</button>
+                      ))}
+                    </div>
+                    {salesDateRange === 'exact' && (
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <input type="date" value={salesExactDate} onChange={(e) => setSalesExactDate(e.target.value)} className="border rounded-xl px-2 py-1 text-xs" />
+                        <input type="date" value={salesToDate} onChange={(e) => setSalesToDate(e.target.value)} className="border rounded-xl px-2 py-1 text-xs" />
+                      </div>
+                    )}
+                    <p className="text-[10px] font-bold text-slate-500">{getDateRangeSummary(salesDateRange, salesExactDate, lang, salesToDate)}</p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="bg-slate-900 text-white p-3.5 rounded-2xl"><p className="text-[11px] text-slate-400">{t.totalSales}</p><p className="text-base font-extrabold mt-0.5">{formatUZS(filteredSales.reduce((s, x) => s + (x.total || 0), 0), lang)}</p><p className="text-[10px] text-emerald-400">{filteredSales.length} {t.checksCount}</p></div>
+                    <div className="bg-emerald-600 text-white p-3.5 rounded-2xl"><p className="text-[11px] text-emerald-100">{t.estProfit}</p><p className="text-base font-extrabold mt-0.5">{formatUZS(filteredSales.reduce((s, x) => s + (x.profit || 0), 0), lang)}</p></div>
+                  </div>
+                  <div className="bg-white rounded-2xl p-3.5 border border-slate-200 space-y-2">
+                    <p className="text-xs font-bold flex items-center gap-1.5"><Receipt className="w-4 h-4 text-emerald-600" /> {t.receiptsHistory}</p>
+                    {filteredSales.map((s) => (
+                      <div key={s.id} className="p-2.5 rounded-xl bg-slate-50 text-xs space-y-1.5">
+                        <div className="flex justify-between"><div><p className="font-bold">{s.id} • {formatUZS(s.total, lang)}</p><p className="text-[10px] text-slate-500">{formatDateTime(s.timestamp, lang)} • {paymentLabel(s.paymentMethod)}</p></div><span className="px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 text-[9px] font-bold">TG ✓</span></div>
+                        <div className="flex gap-1.5">
+                          <button onClick={() => setActiveReceipt(s)} className="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[10px] font-bold">{t.viewReceipt}</button>
+                          <button onClick={() => setEditingReceipt(JSON.parse(JSON.stringify(s)))} className="p-1.5 rounded-lg bg-blue-50 text-blue-700"><Edit3 className="w-3.5 h-3.5" /></button>
+                          <button onClick={() => setSales((prev) => prev.filter((x) => x.id !== s.id))} className="p-1.5 rounded-lg bg-rose-50 text-rose-700"><Trash2 className="w-3.5 h-3.5" /></button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 'xarajat' && role === 'admin' && (
+                <div className="p-4 space-y-3">
+                  <div className="bg-slate-900 text-white rounded-2xl p-4 flex items-center justify-between">
+                    <div><p className="text-[11px] text-slate-400">{t.expenseTitle}</p><p className="text-xl font-extrabold text-rose-400">{formatUZS(filteredExpenses.reduce((s, e) => s + (e.amount || 0), 0), lang)}</p></div>
+                    <button onClick={() => setExpenseModal({ open: true, type: '', amount: '', date: new Date().toISOString().split('T')[0], note: '' })} className="px-3 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold flex items-center gap-1"><Plus className="w-3.5 h-3.5" /> {t.addExpenseBtn}</button>
+                  </div>
+                  <div className="bg-white p-2.5 rounded-2xl border border-slate-200 flex gap-1 overflow-x-auto">
+                    {[['day', t.filterDay], ['week', t.filterWeek], ['month', t.filterMonth], ['year', t.filterYear], ['exact', t.filterExact]].map(([id, label]) => (
+                      <button key={id} onClick={() => setExpenseDateRange(id)} className={`px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 ${expenseDateRange === id ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'}`}>{label}</button>
+                    ))}
+                  </div>
+                  {expenseDateRange === 'exact' && (
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <input type="date" value={expenseExactDate} onChange={(e) => setExpenseExactDate(e.target.value)} className="border rounded-xl px-2 py-1.5 text-xs bg-white" />
+                      <input type="date" value={expenseToDate} onChange={(e) => setExpenseToDate(e.target.value)} className="border rounded-xl px-2 py-1.5 text-xs bg-white" />
+                    </div>
+                  )}
+                  {filteredExpenses.map((ex) => (
+                    <div key={ex.id} className="bg-white p-3 rounded-xl border flex justify-between"><div><p className="text-sm font-bold">{ex.type}</p><p className="text-[11px] text-slate-500">{ex.date} {ex.note ? `• ${ex.note}` : ''}</p></div><span className="text-sm font-extrabold text-rose-600">-{formatUZS(ex.amount, lang)}</span></div>
+                  ))}
+                </div>
+              )}
+
+              {activeTab === 'kassa' && role === 'seller' && (
+                <div className="p-3 space-y-3">
+                  <div className="grid grid-cols-5 gap-1 bg-slate-200/80 p-1 rounded-xl">
+                    {lanes.map((lane) => (
+                      <button key={lane.id} onClick={() => setActiveLaneId(lane.id)} className={`py-1.5 rounded-lg text-[11px] font-extrabold ${lane.id === activeLaneId ? 'bg-slate-900 text-white' : 'text-slate-600'}`}>
+                        #{lane.id}{lane.cart.length > 0 && <span className="ml-1 px-1 rounded-full text-[9px] bg-emerald-500 text-white">{lane.cart.length}</span>}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="relative flex gap-1.5">
+                    <div className="relative flex-1">
+                      <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                      <input type="text" value={posSearch} onFocus={() => setPosSuggestionsOpen(true)} onBlur={() => setTimeout(() => setPosSuggestionsOpen(false), 180)} onChange={(e) => { setPosSearch(e.target.value); setPosSuggestionsOpen(true); }} onKeyDown={(e) => { if (e.key === 'Enter' && posSearch.trim()) { e.preventDefault(); if (!handleBarcodeScan(posSearch.trim(), 'pos')) { const byName = products.find((p) => p.name.toLowerCase().includes(posSearch.trim().toLowerCase())); if (byName) byName.isWeighted ? openManualScale(byName, 'pos') : addToCart(byName, 1); } setPosSearch(''); setPosSuggestionsOpen(false); } }} placeholder={t.posSearchPlaceholder} className="w-full bg-white border border-slate-300 rounded-xl pl-9 pr-3 py-2 text-xs" />
+                    </div>
+                    <button type="button" onClick={() => openQrScanner('pos')} className="px-3 py-2 bg-slate-900 text-emerald-400 rounded-xl"><QrCode className="w-4 h-4" /></button>
+                    {posSuggestionsOpen && posSearch.trim() && (
+                      <div className="absolute left-0 right-12 top-11 bg-white border rounded-xl shadow-xl z-30 max-h-44 overflow-y-auto">
+                        {products.filter((p) => p.name.toLowerCase().includes(posSearch.toLowerCase()) || p.barcodes.some((b) => b.code.includes(posSearch))).slice(0, 6).map((p) => (
+                          <button key={p.id} type="button" onMouseDown={(e) => { e.preventDefault(); p.isWeighted ? openManualScale(p, 'pos') : addToCart(p, 1); setPosSearch(''); setPosSuggestionsOpen(false); }} className="w-full px-3 py-2 text-left text-xs hover:bg-emerald-50 flex justify-between"><span className="font-bold truncate">{p.name}</span><span className="text-emerald-700 font-extrabold">{formatUZS(p.salePrice, lang)}</span></button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <p className="text-[10px] text-slate-500 px-1">{t.continuousHint}</p>
+                  <div className="bg-white rounded-2xl p-3 border border-amber-200 space-y-2">
+                    <p className="text-xs font-extrabold text-amber-900 flex items-center gap-1.5"><Flame className="w-4 h-4 text-amber-500" /> {t.topSoldTitle}</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {top10Products.map((p, idx) => (
+                        <button key={p.id} onClick={() => p.isWeighted ? openManualScale(p, 'pos') : (addToCart(p, 1), playBeep('success', soundEnabled))} className="bg-amber-50/70 hover:bg-amber-100 border border-amber-200 rounded-xl p-2.5 text-left">
+                          <div className="flex justify-between text-[10px] font-bold text-amber-700"><span>#{idx + 1}</span>{p.isWeighted && <Scale className="w-3.5 h-3.5" />}</div>
+                          <p className="text-xs font-bold line-clamp-2 mt-0.5">{p.name}</p>
+                          <p className="text-xs font-extrabold text-emerald-700 mt-1">{formatUZS(p.salePrice, lang)}</p>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  {activeLane.cart.length > 0 && (
+                    <div className="bg-white rounded-2xl border-2 border-emerald-500 p-3 shadow-lg space-y-2">
+                      <div className="flex justify-between items-center"><p className="text-xs font-extrabold">{t.laneLabel} #{activeLane.id} • {t.cartTitle} ({activeLane.cart.length})</p><button onClick={() => updateActiveLane({ cart: [] })} className="text-[11px] font-bold text-rose-600">{t.clearCart}</button></div>
+                      {activeLane.cart.map((item) => (
+                        <div key={item.productId} className="flex justify-between items-center text-xs bg-slate-50 p-2 rounded-lg">
+                          <div className="min-w-0 flex-1"><p className="font-bold truncate">{item.name}</p><p className="text-[10px] text-slate-500">{item.qty} {item.unit} × {formatUZS(item.price, lang)}</p></div>
+                          <div className="flex gap-1">
+                            <button onClick={() => updateActiveLane((l) => ({ ...l, cart: l.cart.map((x) => x.productId === item.productId ? { ...x, qty: Number((x.qty - (x.isWeighted ? 0.5 : 1)).toFixed(3)) } : x).filter((x) => x.qty > 0) }))} className="w-7 h-7 rounded-lg bg-white border flex items-center justify-center"><Minus className="w-3 h-3" /></button>
+                            <button onClick={() => addToCart(item, item.isWeighted ? 0.5 : 1)} className="w-7 h-7 rounded-lg bg-white border flex items-center justify-center"><Plus className="w-3 h-3" /></button>
+                          </div>
+                        </div>
+                      ))}
+                      <button onClick={() => setShowCheckoutModal(true)} className="w-full py-3 rounded-xl bg-emerald-600 text-white font-extrabold text-sm flex justify-between px-4"><span>{t.checkoutBtn}</span><span>{formatUZS(cartTotal, lang)}</span></button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {activeTab === 'qarz' && (
+                <div className="p-4 space-y-3">
+                  <div className="bg-amber-500 text-slate-950 rounded-2xl p-4 flex justify-between items-center">
+                    <div><p className="text-[11px] font-bold uppercase">{t.debtTotalTitle}</p><p className="text-xl font-extrabold">{formatUZS(totalCustomerDebt, lang)}</p></div>
+                    <button onClick={() => { setCustomerPhoneErr(''); setNewCustomerForm({ name: '', phoneDigits: '', address: '', note: '' }); setShowAddCustomerModal(true); }} className="px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold flex items-center gap-1"><Plus className="w-3.5 h-3.5" /> {t.newCustomerBtn}</button>
+                  </div>
+                  <div className="relative">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                    <input type="text" value={customerSearch} onFocus={() => setCustomerSuggestionsOpen(true)} onBlur={() => setTimeout(() => setCustomerSuggestionsOpen(false), 180)} onChange={(e) => setCustomerSearch(e.target.value)} placeholder={t.searchCustomerPlaceholder} className="w-full bg-white border border-slate-300 rounded-xl pl-9 pr-3 py-2 text-sm" />
+                    {customerSuggestionsOpen && customerSearch.trim() && (
+                      <div className="absolute left-0 right-0 top-11 bg-white border rounded-xl shadow-xl z-30 max-h-36 overflow-y-auto">
+                        {customers.filter((c) => c.name.toLowerCase().includes(customerSearch.toLowerCase())).slice(0, 5).map((c) => (
+                          <button key={c.id} type="button" onMouseDown={(e) => { e.preventDefault(); setCustomerSearch(c.name); setExpandedCustomerId(c.id); setCustomerSuggestionsOpen(false); }} className="w-full px-3 py-2 text-left text-xs hover:bg-amber-50 flex justify-between"><span className="font-bold">{c.name}</span><span className="text-rose-600">{formatUZS(c.debt, lang)}</span></button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  {filteredCustomers.map((c) => {
+                    const isExpanded = expandedCustomerId === c.id;
+                    return (
+                      <div key={c.id} className="bg-white rounded-2xl border overflow-hidden">
+                        <div className="p-3.5 flex justify-between items-start gap-2">
+                          <button onClick={() => setExpandedCustomerId(isExpanded ? null : c.id)} className="text-left flex-1 space-y-0.5">
+                            <p className="text-sm font-bold">{c.name}</p>
+                            <p className="text-[11px] text-slate-500 flex items-center gap-1"><Phone className="w-3 h-3" /> {formatUzPhoneDisplay(c.phoneDigits)}</p>
+                            {c.address && <p className="text-[11px] text-slate-500 flex items-center gap-1"><MapPin className="w-3 h-3" /> {c.address}</p>}
+                          </button>
+                          <div className="text-right">
+                            <p className={`text-sm font-extrabold ${c.debt > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>{c.debt > 0 ? formatUZS(c.debt, lang) : t.noDebt}</p>
+                            {c.debt > 0 && <button onClick={() => setRepayModal({ open: true, customer: c, amount: String(c.debt), method: 'naqd', note: '' })} className="mt-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-bold">{t.repayBtn}</button>}
+                          </div>
+                        </div>
+                        {isExpanded && (
+                          <div className="bg-slate-50 border-t p-3 space-y-1">
+                            {c.history.map((h) => (
+                              <div key={h.id} className="flex justify-between text-xs"><span>{h.note}</span><span className={h.type === 'debt' ? 'text-rose-600 font-bold' : 'text-emerald-600 font-bold'}>{h.type === 'debt' ? '+' : '-'}{formatUZS(h.amount, lang)}</span></div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {activeTab === 'sklad' && (
+                <div className="p-4 space-y-3">
+                  <div className="relative flex gap-1.5">
+                    <div className="relative flex-1">
+                      <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                      <input type="text" value={warehouseSearch} onFocus={() => setWarehouseSuggestionsOpen(true)} onBlur={() => setTimeout(() => setWarehouseSuggestionsOpen(false), 180)} onChange={(e) => setWarehouseSearch(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && warehouseSearch.trim()) { e.preventDefault(); handleBarcodeScan(warehouseSearch.trim(), 'warehouse'); setWarehouseSuggestionsOpen(false); } }} placeholder={t.warehouseSearchPlaceholder} className="w-full bg-white border border-slate-300 rounded-xl pl-9 pr-3 py-2 text-xs" />
+                    </div>
+                    <button onClick={() => openQrScanner('warehouse')} className="px-3 py-2 bg-slate-900 text-emerald-400 rounded-xl"><QrCode className="w-4 h-4" /></button>
+                    {role === 'admin' && <button onClick={() => setShowAddModal(true)} className="px-3 py-2 bg-emerald-600 text-white rounded-xl font-bold text-xs">+</button>}
+                  </div>
+                  {role === 'admin' && (
+                    <div className="grid grid-cols-2 gap-2">
+                      <button onClick={() => setStockMovementModal({ open: true, mode: 'in', productSearch: '', productSuggestionsOpen: false, productId: '', supplierSearch: '', supplierSuggestionsOpen: false, supplierId: '', paymentMethod: 'naqd', qty: '', costPrice: '', note: '', expiryDate: getFutureDate(60) })} className="py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center justify-center gap-1.5"><ArrowDownToLine className="w-4 h-4" /> {t.stockIn}</button>
+                      <button onClick={() => setStockMovementModal({ open: true, mode: 'out', productSearch: '', productSuggestionsOpen: false, productId: '', supplierSearch: '', supplierSuggestionsOpen: false, supplierId: '', paymentMethod: 'naqd', qty: '', costPrice: '', note: '', expiryDate: getFutureDate(60) })} className="py-2.5 rounded-xl bg-rose-600 text-white text-xs font-bold flex items-center justify-center gap-1.5"><ArrowUpRight className="w-4 h-4" /> {t.stockOut}</button>
+                    </div>
+                  )}
+                  <div className="bg-white rounded-2xl border p-3 space-y-2">
+                    <div className="flex justify-between items-center">
+                      <p className="text-xs font-extrabold flex items-center gap-1.5"><Package className="w-4 h-4 text-emerald-600" /> {t.tabWarehouse} ({filteredWarehouseProducts.length})</p>
+                      <button type="button" onClick={() => setOnlyExpiring((v) => !v)} className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border ${onlyExpiring ? 'bg-amber-100 text-amber-800 border-amber-300' : 'bg-slate-50 text-slate-600'}`}>{t.expiringFilter}</button>
+                    </div>
+                    {filteredWarehouseProducts.map((p) => {
+                      const days = getDaysUntil(p.expiryDate);
+                      return (
+                        <div key={p.id} className="p-2.5 rounded-xl bg-slate-50 flex justify-between items-center text-xs">
+                          <div><p className="font-bold">{p.name}</p><p className="text-[10px] text-slate-500">{t.price}: {formatUZS(p.salePrice, lang)}{days !== null && days <= 7 ? ` • ${days <= 0 ? t.expired : `${days} ${t.daysLeft}`}` : ''}</p></div>
+                          <span className={`font-extrabold ${p.expectedQty <= (p.minStock || 5) ? 'text-rose-600' : 'text-emerald-700'}`}>{p.expectedQty} {p.unit}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {role === 'admin' && (
+                    <div className="bg-white rounded-2xl border p-3 space-y-2">
+                      <div className="flex justify-between items-center"><p className="text-xs font-extrabold flex items-center gap-1.5"><Truck className="w-4 h-4 text-blue-600" /> {t.suppliersTitle}</p><button onClick={() => setSupplierModal({ open: true, editing: null, name: '', phone: '', note: '', debt: '0', paidCash: '0', paidClick: '0' })} className="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[10px] font-bold">+ {t.addSupplierBtn}</button></div>
+                      {suppliers.map((sup) => (
+                        <div key={sup.id} className="p-2.5 rounded-xl bg-slate-50 text-xs space-y-1">
+                          <div className="flex justify-between"><span className="font-bold">{sup.name}</span><button onClick={() => setSuppliers((prev) => prev.filter((x) => x.id !== sup.id))} className="text-rose-600"><Trash2 className="w-3.5 h-3.5" /></button></div>
+                          <div className="flex flex-wrap gap-2 text-[10px]"><span className="text-rose-600 font-bold">{t.supplierDebt}: {formatUZS(sup.debt, lang)}</span><span className="text-emerald-700 font-bold">{t.cash}: {formatUZS(sup.paidCash || 0, lang)}</span><span className="text-blue-700 font-bold">{t.click}: {formatUZS(sup.paidClick || 0, lang)}</span></div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {activeTab === 'hisobot' && role === 'admin' && (
+                <div className="p-4 space-y-3">
+                  <div className="bg-white p-2.5 rounded-2xl border grid grid-cols-2 gap-2 text-xs">
+                    <input type="date" value={reportFromDate} onChange={(e) => setReportFromDate(e.target.value)} className="border rounded-xl px-2 py-1.5" />
+                    <input type="date" value={reportToDate} onChange={(e) => setReportToDate(e.target.value)} className="border rounded-xl px-2 py-1.5" />
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {[['pnl', t.reportPnl], ['sales', t.reportSales], ['debts', t.reportDebts], ['stock', t.reportStock]].map(([id, label]) => (
+                      <button key={id} onClick={() => setReportTab(id)} className={`py-2 rounded-xl text-xs font-bold border ${reportTab === id ? 'bg-slate-900 text-white' : 'bg-white text-slate-700'}`}>{label}</button>
+                    ))}
+                  </div>
+                  {(() => {
+                    const rangedSales = sales.filter((s) => matchesFromToDate(s.timestamp, reportFromDate, reportToDate));
+                    const rangedExp = expenses.filter((e) => matchesFromToDate(e.date, reportFromDate, reportToDate));
+                    const headers = ['#', t.item, t.sum];
+                    const rows = reportTab === 'stock'
+                      ? products.map((p, i) => [i + 1, p.name, p.expectedQty * p.salePrice])
+                      : reportTab === 'debts'
+                        ? customers.map((c, i) => [i + 1, c.name, c.debt])
+                        : [
+                            [1, t.totalSales, rangedSales.reduce((s, x) => s + (x.total || 0), 0)],
+                            [2, t.estProfit, rangedSales.reduce((s, x) => s + (x.profit || 0), 0)],
+                            [3, t.expenseTitle, -rangedExp.reduce((s, x) => s + (x.amount || 0), 0)],
+                          ];
+                    return (
+                      <div className="bg-white rounded-2xl border p-3.5 space-y-3">
+                        <div className="flex flex-wrap gap-1.5">
+                          <button onClick={() => downloadExcelXlsx(`report_${reportTab}`, headers, rows)} className="px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white text-[11px] font-bold flex items-center gap-1"><FileSpreadsheet className="w-3.5 h-3.5" /> {t.exportExcel}</button>
+                          <button onClick={() => exportReportPdf(t.tabReports, headers, rows)} className="px-2.5 py-1.5 rounded-xl bg-rose-600 text-white text-[11px] font-bold flex items-center gap-1"><Download className="w-3.5 h-3.5" /> {t.exportPdf}</button>
+                          <button onClick={() => downloadReportPng(`report_${reportTab}`, t.tabReports, headers, rows)} className="px-2.5 py-1.5 rounded-xl bg-blue-600 text-white text-[11px] font-bold flex items-center gap-1"><ImageIcon className="w-3.5 h-3.5" /> {t.exportPng}</button>
+                        </div>
+                        <table className="w-full text-xs border rounded-xl overflow-hidden">
+                          <thead className="bg-slate-900 text-white"><tr>{headers.map((h, i) => <th key={i} className="px-2 py-1.5 text-left">{h}</th>)}</tr></thead>
+                          <tbody className="divide-y">{rows.map((r, ri) => <tr key={ri}><td className="px-2 py-1.5">{r[0]}</td><td className="px-2 py-1.5 font-semibold">{r[1]}</td><td className="px-2 py-1.5 font-bold">{formatUZS(r[2], lang)}</td></tr>)}</tbody>
+                        </table>
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
+
+              {activeTab === 'sozlamalar' && role === 'admin' && (
+                <div className="p-4 space-y-3">
+                  <div className="bg-white p-3.5 rounded-2xl border space-y-2">
+                    <p className="text-xs font-extrabold flex items-center gap-1.5"><Database className="w-4 h-4 text-amber-600" /> {t.backupTitle}</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button onClick={() => { const blob = new Blob([JSON.stringify({ products, customers, sales, suppliers, expenses, tgSettings }, null, 2)], { type: 'application/json' }); const u = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = u; a.download = 'freshmarket_backup.json'; a.click(); URL.revokeObjectURL(u); }} className="py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">{t.backupDownload}</button>
+                      <button onClick={() => backupFileRef.current?.click()} className="py-2 rounded-xl bg-slate-100 border text-xs font-bold">{t.backupUpload}</button>
+                      <input ref={backupFileRef} type="file" accept="application/json" onChange={(e) => { const f = e.target.files?.[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { const d = JSON.parse(r.result); if (d.products) setProducts(d.products); if (d.customers) setCustomers(d.customers); if (d.sales) setSales(d.sales); if (d.suppliers) setSuppliers(d.suppliers); if (d.expenses) setExpenses(d.expenses); showToast(t.backupUpload, 'success'); } catch { showToast('JSON error', 'error'); } }; r.readAsText(f); }} className="hidden" />
+                    </div>
+                  </div>
+                  <div className="bg-white p-3.5 rounded-2xl border space-y-2">
+                    <p className="text-xs font-extrabold flex items-center gap-1.5"><Send className="w-4 h-4 text-sky-600" /> {t.tgSettingsTitle}</p>
+                    <input type="text" value={tgSettings.botToken} onChange={(e) => setTgSettings({ ...tgSettings, botToken: e.target.value })} placeholder={t.tgBotToken} className="w-full border rounded-xl px-3 py-2 text-xs" />
+                    <input type="text" value={tgSettings.channelId} onChange={(e) => setTgSettings({ ...tgSettings, channelId: e.target.value })} placeholder={t.tgChannelId} className="w-full border rounded-xl px-3 py-2 text-xs" />
+                    <label className="flex items-center gap-2 text-xs font-bold"><input type="checkbox" checked={tgSettings.autoSend} onChange={(e) => setTgSettings({ ...tgSettings, autoSend: e.target.checked })} />{t.tgAutoSend}</label>
+                    <button onClick={() => showToast(t.tgSavedToast, 'success')} className="w-full py-2.5 rounded-xl bg-sky-600 text-white text-xs font-bold">{t.tgSaveBtn}</button>
+                  </div>
+                  <div className="bg-white p-3.5 rounded-2xl border space-y-2">
+                    <p className="text-xs font-extrabold flex items-center gap-1.5"><Lock className="w-4 h-4 text-rose-600" /> {t.pinChangeTitle}</p>
+                    <div className="flex gap-2">
+                      <input type="password" inputMode="numeric" maxLength={6} value={newPinDraft} onChange={(e) => setNewPinDraft(e.target.value.replace(/\D/g, ''))} placeholder={t.newPinPlaceholder} className="flex-1 border rounded-xl px-3 py-2 text-xs font-bold" />
+                      <button onClick={() => { if (newPinDraft.length >= 4) { setAdminPin(newPinDraft); setNewPinDraft(''); showToast(t.pinChangedToast, 'success'); } }} className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">{t.saveBtn}</button>
+                    </div>
+                  </div>
+                  <div className="bg-white p-3.5 rounded-2xl border space-y-2">
+                    <p className="text-xs font-extrabold flex items-center gap-1.5"><RefreshCw className="w-4 h-4 text-emerald-600" /> {t.supabaseTitle}</p>
+                    <input type="text" value={supabaseConfig.url} onChange={(e) => setSupabaseConfig({ ...supabaseConfig, url: e.target.value })} placeholder={t.supabaseUrlPlaceholder} className="w-full border rounded-xl px-3 py-2 text-xs" />
+                    <input type="password" value={supabaseConfig.anonKey} onChange={(e) => setSupabaseConfig({ ...supabaseConfig, anonKey: e.target.value })} placeholder={t.supabaseKeyPlaceholder} className="w-full border rounded-xl px-3 py-2 text-xs" />
+                    <button onClick={() => { setSupabaseConfig((p) => ({ ...p, enabled: true, lastSync: new Date().toISOString() })); showToast(t.supabaseSyncedToast, 'success'); }} className="w-full py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">{t.supabaseSyncNow}</button>
+                  </div>
+                </div>
+              )}
+            </main>
+
+            <nav className="bg-white border-t px-1 py-1.5 flex items-center justify-around shrink-0 z-20">
+              {navItems.map((tab) => {
+                const Icon = tab.icon;
+                const active = activeTab === tab.id;
+                return (
+                  <button key={tab.id} onClick={() => setActiveTab(tab.id)} className={`relative flex flex-col items-center py-1 px-1.5 rounded-xl ${active ? 'text-emerald-600 bg-emerald-50' : 'text-slate-500'}`}>
+                    <Icon className="w-5 h-5" />
+                    <span className={`text-[10px] mt-0.5 ${active ? 'font-bold' : ''}`}>{tab.label}</span>
+                    {tab.badge > 0 && <span className="absolute -top-0.5 right-0.5 min-w-[16px] h-4 px-1 bg-rose-500 text-white rounded-full text-[9px] font-bold flex items-center justify-center">{tab.badge}</span>}
+                  </button>
+                );
+              })}
+            </nav>
+
+            {qrScanModal.open && (
+              <div className="absolute inset-0 bg-slate-900/75 z-50 flex items-center justify-center p-4">
+                <div className="w-full bg-white rounded-3xl p-4 space-y-3">
+                  <div className="flex justify-between items-center"><h2 className="font-extrabold text-sm flex items-center gap-1.5"><QrCode className="w-4 h-4 text-emerald-600" /> QR / Shtrix</h2><button onClick={closeQrScanner} className="p-1 rounded-full bg-slate-100"><X className="w-4 h-4" /></button></div>
+                  <video ref={qrVideoRef} autoPlay playsInline muted className="w-full h-44 bg-slate-950 rounded-2xl object-cover" />
+                  <input type="text" value={qrScanModal.code} onChange={(e) => setQrScanModal((p) => ({ ...p, code: e.target.value }))} placeholder="5449000000996 / PLU 00123" className="w-full border rounded-xl px-3 py-2 text-xs" />
+                  <button onClick={() => { handleBarcodeScan(qrScanModal.code, qrScanModal.target); closeQrScanner(); }} className="w-full py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">{t.confirmBtn}</button>
+                </div>
+              </div>
+            )}
+
+            {scaleModal.open && scaleModal.product && (
+              <div className="absolute inset-0 bg-slate-900/60 z-50 flex items-end">
+                <div className="w-full bg-white rounded-t-3xl p-5 space-y-3">
+                  <div className="flex justify-between"><div><p className="text-xs font-bold text-amber-700">{t.manualScaleTitle}</p><h2 className="text-base font-extrabold">{scaleModal.product.name}</h2></div><button onClick={() => setScaleModal((p) => ({ ...p, open: false }))} className="p-1.5 rounded-full bg-slate-100"><X className="w-4 h-4" /></button></div>
+                  <div className="flex gap-2">{['kg', 'g'].map((u) => <button key={u} onClick={() => setScaleModal((p) => ({ ...p, unitMode: u, value: u === 'g' ? '500' : '1' }))} className={`flex-1 py-2 rounded-xl text-xs font-bold border ${scaleModal.unitMode === u ? 'bg-slate-900 text-white' : 'bg-slate-50'}`}>{u === 'kg' ? t.kgUnit : t.gUnit}</button>)}</div>
+                  <input type="number" step="any" value={scaleModal.value} onChange={(e) => setScaleModal((p) => ({ ...p, value: e.target.value }))} className="w-full text-center text-2xl font-extrabold border rounded-xl py-2" />
+                  <button onClick={confirmManualScale} className="w-full py-3 rounded-xl bg-emerald-600 text-white font-bold text-sm">{scaleModal.mode === 'pos' ? t.addToCartWeight : t.addToAuditWeight} ({scaleWeightKg} kg)</button>
+                </div>
+              </div>
+            )}
+
+            {showCheckoutModal && (
+              <div className="absolute inset-0 bg-slate-900/60 z-50 flex items-end">
+                <div className="w-full bg-white rounded-t-3xl p-5 space-y-3 max-h-[90%] overflow-y-auto">
+                  <div className="flex justify-between items-center"><div><h2 className="font-extrabold">{t.laneLabel} #{activeLane.id}</h2><p className="text-sm font-bold text-emerald-700">{formatUZS(cartTotal, lang)}</p></div><button onClick={() => setShowCheckoutModal(false)} className="p-1.5 rounded-full bg-slate-100"><X className="w-4 h-4" /></button></div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {[['naqd', t.cash, Banknote], ['karta', t.card, CreditCard], ['click', t.click, CreditCard], ['aralash', t.mixed, Layers], ['nasiya', t.credit, BookOpen]].map(([id, label, Icon]) => (
+                      <button key={id} onClick={() => updateActiveLane({ paymentMethod: id })} className={`p-3 rounded-xl border-2 text-xs font-bold flex items-center gap-2 ${activeLane.paymentMethod === id ? 'border-emerald-600 bg-emerald-50' : 'border-slate-200'}`}><Icon className="w-4 h-4" />{label}</button>
+                    ))}
+                  </div>
+                  {(activeLane.paymentMethod === 'nasiya' || activeLane.paymentMethod === 'aralash') && (
+                    <div className="bg-amber-50 p-3 rounded-xl space-y-2 border border-amber-200">
+                      {activeLane.paymentMethod === 'aralash' && (
+                        <div className="grid grid-cols-3 gap-1.5">
+                          <input type="number" placeholder={t.cash} value={activeLane.mixedCash} onChange={(e) => updateActiveLane({ mixedCash: e.target.value })} className="border rounded-lg px-2 py-1.5 text-xs bg-white" />
+                          <input type="number" placeholder={t.card} value={activeLane.mixedCard} onChange={(e) => updateActiveLane({ mixedCard: e.target.value })} className="border rounded-lg px-2 py-1.5 text-xs bg-white" />
+                          <input type="number" placeholder={t.click} value={activeLane.mixedClick} onChange={(e) => updateActiveLane({ mixedClick: e.target.value })} className="border rounded-lg px-2 py-1.5 text-xs bg-white" />
+                        </div>
+                      )}
+                      <select value={activeLane.customerId} onChange={(e) => updateActiveLane({ customerId: e.target.value })} className="w-full border rounded-xl px-3 py-2 text-xs bg-white">
+                        <option value="">-- {t.receiptCustomer} --</option>
+                        {customers.map((c) => <option key={c.id} value={c.id}>{c.name} ({formatUZS(c.debt, lang)})</option>)}
+                      </select>
+                    </div>
+                  )}
+                  <button onClick={handleCompleteSale} className="w-full py-3.5 rounded-xl bg-emerald-600 text-white font-extrabold text-sm">{t.confirmSaleBtn}</button>
+                </div>
+              </div>
+            )}
+
+            {showAddCustomerModal && (
+              <div className="absolute inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4">
+                <form onSubmit={(e) => { e.preventDefault(); const d = sanitizeUzPhoneDigits(newCustomerForm.phoneDigits); if (!newCustomerForm.name.trim()) return; if (d.length !== 9) return setCustomerPhoneErr(t.phoneErr); setCustomers((prev) => [{ id: 'c_' + Date.now(), name: newCustomerForm.name.trim(), phoneDigits: d, address: newCustomerForm.address.trim(), note: newCustomerForm.note.trim(), debt: 0, history: [] }, ...prev]); setShowAddCustomerModal(false); }} className="w-full bg-white rounded-3xl p-5 space-y-2.5">
+                  <div className="flex justify-between"><h2 className="font-extrabold text-sm">{t.newCustomerBtn}</h2><button type="button" onClick={() => setShowAddCustomerModal(false)} className="p-1 rounded-full bg-slate-100"><X className="w-4 h-4" /></button></div>
+                  <input required type="text" value={newCustomerForm.name} onChange={(e) => setNewCustomerForm({ ...newCustomerForm, name: e.target.value })} placeholder={t.customerNamePlaceholder} className="w-full border rounded-xl px-3 py-2 text-sm" />
+                  <div className="flex border rounded-xl overflow-hidden"><span className="px-3 py-2 bg-slate-100 font-bold text-sm">+998</span><input required type="text" inputMode="numeric" maxLength={9} value={newCustomerForm.phoneDigits} onChange={(e) => { setNewCustomerForm({ ...newCustomerForm, phoneDigits: sanitizeUzPhoneDigits(e.target.value) }); setCustomerPhoneErr(''); }} placeholder="901234567" className="flex-1 px-3 py-2 text-sm" /></div>
+                  {customerPhoneErr && <p className="text-xs text-rose-600 font-bold">{customerPhoneErr}</p>}
+                  <input type="text" value={newCustomerForm.address} onChange={(e) => setNewCustomerForm({ ...newCustomerForm, address: e.target.value })} placeholder={t.customerAddressPlaceholder} className="w-full border rounded-xl px-3 py-2 text-sm" />
+                  <button type="submit" className="w-full py-3 rounded-xl bg-emerald-600 text-white font-bold text-sm">{t.saveBtn}</button>
+                </form>
+              </div>
+            )}
+
+            {repayModal.open && repayModal.customer && (
+              <div className="absolute inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4">
+                <form onSubmit={(e) => { e.preventDefault(); const amt = Math.min(parseFloat(repayModal.amount) || 0, repayModal.customer.debt); if (amt <= 0) return; setCustomers((prev) => prev.map((c) => c.id !== repayModal.customer.id ? c : { ...c, debt: Math.max(0, c.debt - amt), history: [{ id: 'pay_' + Date.now(), type: 'payment', amount: amt, note: repayModal.note.trim() || t.repayTitle, date: new Date().toISOString() }, ...c.history] })); setRepayModal({ open: false, customer: null, amount: '', method: 'naqd', note: '' }); }} className="w-full bg-white rounded-3xl p-5 space-y-3">
+                  <div className="flex justify-between"><h2 className="font-extrabold text-sm">{t.repayTitle} • {repayModal.customer.name}</h2><button type="button" onClick={() => setRepayModal((p) => ({ ...p, open: false }))} className="p-1 rounded-full bg-slate-100"><X className="w-4 h-4" /></button></div>
+                  <input required type="number" value={repayModal.amount} onChange={(e) => setRepayModal((p) => ({ ...p, amount: e.target.value }))} className="w-full border rounded-xl px-3 py-2 text-sm font-bold" />
+                  <input type="text" value={repayModal.note} onChange={(e) => setRepayModal((p) => ({ ...p, note: e.target.value }))} placeholder={t.repayNotePlaceholder} className="w-full border rounded-xl px-3 py-2 text-sm" />
+                  <button type="submit" className="w-full py-3 rounded-xl bg-emerald-600 text-white font-bold text-sm">{t.confirmBtn}</button>
+                </form>
+              </div>
+            )}
+
+            {activeReceipt && (
+              <div className="absolute inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4">
+                <div className="w-full bg-white rounded-3xl p-5 space-y-3 text-xs max-h-[85%] overflow-y-auto">
+                  <div className="flex justify-between border-b pb-2"><div><h2 className="font-extrabold text-sm">{t.receiptTitle} • {activeReceipt.id}</h2><p className="text-[10px] text-slate-500">{formatDateTime(activeReceipt.timestamp, lang)}</p></div><button onClick={() => setActiveReceipt(null)} className="p-1 rounded-full bg-slate-100"><X className="w-4 h-4" /></button></div>
+                  {activeReceipt.items.map((it, idx) => <div key={idx} className="flex justify-between"><span>{it.name} ({it.qty} {it.unit})</span><span className="font-bold">{formatUZS(it.qty * it.price, lang)}</span></div>)}
+                  <div className="border-t pt-2 flex justify-between font-extrabold text-sm"><span>{t.sum}</span><span>{formatUZS(activeReceipt.total, lang)}</span></div>
+                  <div className="flex gap-1.5">
+                    <button onClick={() => showToast(`${t.tgSentToast} (${tgSettings.channelId})`, 'success')} className="flex-1 py-2.5 rounded-xl bg-sky-600 text-white font-bold flex items-center justify-center gap-1"><Send className="w-3.5 h-3.5" /> {t.tgResendBtn}</button>
+                    <button onClick={() => setActiveReceipt(null)} className="px-4 py-2.5 rounded-xl bg-slate-900 text-white font-bold">{t.closeBtn}</button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {stockMovementModal.open && (
+              <div className="absolute inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4">
+                <form onSubmit={handleStockMovementSubmit} className="w-full bg-white rounded-3xl p-5 space-y-2.5">
+                  <div className="flex justify-between"><h2 className="font-extrabold text-sm">{stockMovementModal.mode === 'in' ? t.stockIn : t.stockOut}</h2><button type="button" onClick={() => setStockMovementModal((p) => ({ ...p, open: false }))} className="p-1 rounded-full bg-slate-100"><X className="w-4 h-4" /></button></div>
+                  <select required value={stockMovementModal.productId} onChange={(e) => setStockMovementModal((p) => ({ ...p, productId: e.target.value }))} className="w-full border rounded-xl px-3 py-2 text-xs bg-white"><option value="">-- {t.item} --</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.expectedQty} {p.unit})</option>)}</select>
+                  {stockMovementModal.mode === 'in' && <select value={stockMovementModal.supplierId} onChange={(e) => setStockMovementModal((p) => ({ ...p, supplierId: e.target.value }))} className="w-full border rounded-xl px-3 py-2 text-xs bg-white"><option value="">{t.noSupplierOption}</option>{suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>}
+                  <div className="grid grid-cols-3 gap-1.5">{[['naqd', t.cash], ['click', t.click], ['qarz', t.credit]].map(([id, label]) => <button key={id} type="button" onClick={() => setStockMovementModal((p) => ({ ...p, paymentMethod: id }))} className={`py-2 rounded-xl text-xs font-bold border ${stockMovementModal.paymentMethod === id ? 'bg-slate-900 text-white' : 'bg-slate-50'}`}>{label}</button>)}</div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input required type="number" step="0.01" placeholder={t.qty} value={stockMovementModal.qty} onChange={(e) => setStockMovementModal((p) => ({ ...p, qty: e.target.value }))} className="border rounded-xl px-3 py-2 text-sm" />
+                    <input type="number" placeholder={t.costLabel} value={stockMovementModal.costPrice} onChange={(e) => setStockMovementModal((p) => ({ ...p, costPrice: e.target.value }))} className="border rounded-xl px-3 py-2 text-sm" />
+                  </div>
+                  <button type="submit" className="w-full py-3 rounded-xl bg-emerald-600 text-white font-bold text-sm">{t.confirmBtn}</button>
+                </form>
+              </div>
+            )}
+
+            {supplierModal.open && (
+              <div className="absolute inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4">
+                <form onSubmit={(e) => { e.preventDefault(); if (!supplierModal.name.trim()) return; const paidCash = parseFloat(supplierModal.paidCash) || 0; const paidClick = parseFloat(supplierModal.paidClick) || 0; setSuppliers((prev) => [{ id: 'sup_' + Date.now(), name: supplierModal.name.trim(), phone: supplierModal.phone.trim(), note: supplierModal.note.trim(), debt: parseFloat(supplierModal.debt) || 0, paidCash, paidClick, paid: paidCash + paidClick }, ...prev]); setSupplierModal({ open: false, editing: null, name: '', phone: '', note: '', debt: '0', paidCash: '0', paidClick: '0' }); }} className="w-full bg-white rounded-3xl p-5 space-y-2.5">
+                  <div className="flex justify-between"><h2 className="font-extrabold text-sm">{t.suppliersTitle}</h2><button type="button" onClick={() => setSupplierModal((p) => ({ ...p, open: false }))} className="p-1 rounded-full bg-slate-100"><X className="w-4 h-4" /></button></div>
+                  <input required type="text" placeholder={t.supplierNamePlaceholder} value={supplierModal.name} onChange={(e) => setSupplierModal((p) => ({ ...p, name: e.target.value }))} className="w-full border rounded-xl px-3 py-2 text-sm" />
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <input type="number" placeholder={t.supplierDebt} value={supplierModal.debt} onChange={(e) => setSupplierModal((p) => ({ ...p, debt: e.target.value }))} className="border rounded-xl px-2 py-2 text-xs" />
+                    <input type="number" placeholder={t.cash} value={supplierModal.paidCash} onChange={(e) => setSupplierModal((p) => ({ ...p, paidCash: e.target.value }))} className="border rounded-xl px-2 py-2 text-xs" />
+                    <input type="number" placeholder={t.click} value={supplierModal.paidClick} onChange={(e) => setSupplierModal((p) => ({ ...p, paidClick: e.target.value }))} className="border rounded-xl px-2 py-2 text-xs" />
+                  </div>
+                  <button type="submit" className="w-full py-3 rounded-xl bg-slate-900 text-white font-bold text-sm">{t.saveBtn}</button>
+                </form>
+              </div>
+            )}
+
+            {expenseModal.open && (
+              <div className="absolute inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4">
+                <form onSubmit={(e) => { e.preventDefault(); const amt = parseFloat(expenseModal.amount) || 0; if (!expenseModal.type.trim() || amt <= 0) return; setExpenses((prev) => [{ id: 'exp_' + Date.now(), type: expenseModal.type.trim(), amount: amt, date: expenseModal.date, note: expenseModal.note.trim() }, ...prev]); setExpenseModal({ open: false, type: '', amount: '', date: new Date().toISOString().split('T')[0], note: '' }); }} className="w-full bg-white rounded-3xl p-5 space-y-2.5">
+                  <div className="flex justify-between"><h2 className="font-extrabold text-sm">{t.addExpenseBtn}</h2><button type="button" onClick={() => setExpenseModal((p) => ({ ...p, open: false }))} className="p-1 rounded-full bg-slate-100"><X className="w-4 h-4" /></button></div>
+                  <input required type="text" placeholder={t.expenseTypePlaceholder} value={expenseModal.type} onChange={(e) => setExpenseModal((p) => ({ ...p, type: e.target.value }))} className="w-full border rounded-xl px-3 py-2 text-sm" />
+                  <input required type="number" placeholder={t.sum} value={expenseModal.amount} onChange={(e) => setExpenseModal((p) => ({ ...p, amount: e.target.value }))} className="w-full border rounded-xl px-3 py-2 text-sm" />
+                  <button type="submit" className="w-full py-3 rounded-xl bg-rose-600 text-white font-bold text-sm">{t.saveBtn}</button>
+                </form>
+              </div>
+            )}
+
+            {showAddModal && (
+              <div className="absolute inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4">
+                <form onSubmit={(e) => { e.preventDefault(); if (!newProductForm.name.trim()) return; setProducts((prev) => [{ id: 'p_' + Date.now(), name: newProductForm.name.trim(), unit: newProductForm.unit, isWeighted: newProductForm.unit === 'kg', barcodes: newProductForm.barcode ? [{ code: newProductForm.barcode.trim(), multiplier: 1, label: 'Dona' }] : [], plu: null, expectedQty: parseFloat(newProductForm.expectedQty) || 0, countedQty: null, costPrice: parseFloat(newProductForm.costPrice) || 0, salePrice: parseFloat(newProductForm.salePrice) || 0, minStock: parseFloat(newProductForm.minStock) || 5, expiryDate: newProductForm.expiryDate, soldCount: 0 }, ...prev]); setShowAddModal(false); }} className="w-full bg-white rounded-3xl p-5 space-y-2.5">
+                  <div className="flex justify-between"><h2 className="font-extrabold text-sm">{t.newProductBtn}</h2><button type="button" onClick={() => setShowAddModal(false)} className="p-1 rounded-full bg-slate-100"><X className="w-4 h-4" /></button></div>
+                  <input required type="text" placeholder={t.item} value={newProductForm.name} onChange={(e) => setNewProductForm({ ...newProductForm, name: e.target.value })} className="w-full border rounded-xl px-3 py-2 text-sm" />
+                  <div className="grid grid-cols-2 gap-2">
+                    <input type="text" placeholder="EAN-13" value={newProductForm.barcode} onChange={(e) => setNewProductForm({ ...newProductForm, barcode: e.target.value })} className="border rounded-xl px-3 py-2 text-sm" />
+                    <select value={newProductForm.unit} onChange={(e) => setNewProductForm({ ...newProductForm, unit: e.target.value })} className="border rounded-xl px-3 py-2 text-sm bg-white"><option value="dona">dona</option><option value="kg">kg</option></select>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input type="number" placeholder={t.costLabel} value={newProductForm.costPrice} onChange={(e) => setNewProductForm({ ...newProductForm, costPrice: e.target.value })} className="border rounded-xl px-3 py-2 text-sm" />
+                    <input required type="number" placeholder={t.price} value={newProductForm.salePrice} onChange={(e) => setNewProductForm({ ...newProductForm, salePrice: e.target.value })} className="border rounded-xl px-3 py-2 text-sm" />
+                  </div>
+                  <button type="submit" className="w-full py-3 rounded-xl bg-emerald-600 text-white font-bold text-sm">{t.saveBtn}</button>
+                </form>
+              </div>
+            )}
+
+            {editingReceipt && (
+              <div className="absolute inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4">
+                <form onSubmit={(e) => { e.preventDefault(); const total = editingReceipt.items.reduce((s, i) => s + i.qty * i.price, 0); const profit = editingReceipt.items.reduce((s, i) => s + i.qty * (i.price - (i.cost || 0)), 0); setSales((prev) => prev.map((x) => x.id === editingReceipt.id ? { ...editingReceipt, total, profit } : x)); setEditingReceipt(null); showToast(t.receiptUpdatedToast, 'success'); }} className="w-full bg-white rounded-3xl p-5 space-y-2.5 max-h-[85%] overflow-y-auto">
+                  <div className="flex justify-between"><h2 className="font-extrabold text-sm">{t.editReceipt} • {editingReceipt.id}</h2><button type="button" onClick={() => setEditingReceipt(null)} className="p-1 rounded-full bg-slate-100"><X className="w-4 h-4" /></button></div>
+                  {editingReceipt.items.map((it, idx) => (
+                    <div key={idx} className="grid grid-cols-3 gap-1.5 items-center text-xs bg-slate-50 p-2 rounded-xl">
+                      <span className="truncate font-bold">{it.name}</span>
+                      <input type="number" step="0.01" value={it.qty} onChange={(e) => { const next = [...editingReceipt.items]; next[idx] = { ...it, qty: parseFloat(e.target.value) || 0 }; setEditingReceipt({ ...editingReceipt, items: next }); }} className="border rounded-lg px-2 py-1 bg-white" />
+                      <input type="number" value={it.price} onChange={(e) => { const next = [...editingReceipt.items]; next[idx] = { ...it, price: parseFloat(e.target.value) || 0 }; setEditingReceipt({ ...editingReceipt, items: next }); }} className="border rounded-lg px-2 py-1 bg-white" />
+                    </div>
+                  ))}
+                  <button type="submit" className="w-full py-3 rounded-xl bg-slate-900 text-white font-bold text-sm">{t.saveBtn}</button>
+                </form>
+              </div>
+            )}
+
+            {scannedProduct && (
+              <div className="absolute inset-0 bg-slate-900/50 z-40 flex items-end">
+                <div className="w-full bg-white rounded-t-3xl p-5 space-y-3">
+                  <div className="flex justify-between"><div><p className="text-xs font-bold text-emerald-700">{scannedNote}</p><h2 className="font-extrabold">{scannedProduct.name}</h2></div><button onClick={() => setScannedProduct(null)} className="p-1.5 rounded-full bg-slate-100"><X className="w-4 h-4" /></button></div>
+                  <div className="flex items-center justify-center gap-3">
+                    <button onClick={() => setScannedDelta((v) => Math.max(0, Number((v - 1).toFixed(3))))} className="w-10 h-10 rounded-xl border flex items-center justify-center"><Minus className="w-4 h-4" /></button>
+                    <input type="number" step="0.001" value={scannedDelta} onChange={(e) => setScannedDelta(parseFloat(e.target.value) || 0)} className="w-24 text-center text-lg font-extrabold border rounded-xl py-1.5" />
+                    <button onClick={() => setScannedDelta((v) => Number((v + 1).toFixed(3)))} className="w-10 h-10 rounded-xl border flex items-center justify-center"><Plus className="w-4 h-4" /></button>
+                  </div>
+                  <button onClick={() => { setProducts((prev) => prev.map((p) => p.id === scannedProduct.id ? { ...p, countedQty: Number(((p.countedQty || 0) + scannedDelta).toFixed(3)) } : p)); setScannedProduct(null); }} className="w-full py-3 rounded-xl bg-emerald-600 text-white font-bold text-sm">+{scannedDelta}</button>
+                </div>
+              </div>
+            )}
+
+            {showReportModal && (
+              <div className="absolute inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4">
+                <div className="w-full bg-white rounded-3xl p-5 space-y-3">
+                  <div className="flex justify-between"><h2 className="font-extrabold text-sm">{t.auditActTitle}</h2><button onClick={() => setShowReportModal(false)} className="p-1 rounded-full bg-slate-100"><X className="w-4 h-4" /></button></div>
+                  <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                    <div className="bg-slate-50 p-2 rounded-xl"><p>{t.auditCounted}</p><p className="font-extrabold text-base">{auditStats.counted}</p></div>
+                    <div className="bg-rose-50 p-2 rounded-xl text-rose-700"><p>{t.auditShortage}</p><p className="font-extrabold text-base">{auditStats.shortage}</p></div>
+                    <div className="bg-emerald-50 p-2 rounded-xl text-emerald-700"><p>{t.auditSurplus}</p><p className="font-extrabold text-base">{auditStats.surplus}</p></div>
+                  </div>
+                  <button onClick={() => { setShowReportModal(false); showToast(t.auditActConfirmed, 'success'); }} className="w-full py-3 rounded-xl bg-slate-900 text-white font-bold text-sm">{t.confirmBtn}</button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
